@@ -503,12 +503,11 @@ export const recordSent = mutation({
     if (!/^0x[0-9a-f]{64}$/u.test(txHash)) throw new ConvexError({ code: "INVALID_INPUT", message: "Paste the transaction hash: 0x and 64 letters and numbers." });
     const request = await ctx.db.get("payoutRequests", args.requestId);
     if (!request || request.status !== "sending") throw new ConvexError({ code: "NOT_STARTED", message: "Start sending that withdrawal first." });
-    const disputed = await disputedIn(ctx, request._id);
-    if (disputed !== 0) {
-      throw new ConvexError({ code: "DISPUTED", message: `${usdcText(disputed)} USDC of it is now on an order with an open payment dispute. If you already sent it, record it once the dispute settles; otherwise cancel it.` });
-    }
-    await ctx.db.patch("payoutRequests", request._id, { status: "sent", txHash, sentAt: Date.now(), decidedBy: owner._id, checkError: undefined, checks: 0 });
-    await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id });
+    // The money has left by now, so the hash is always recorded (a dispute opened since shows as a
+    // warning on the row; startSending refused it before anything moved).
+    const run = Date.now();
+    await ctx.db.patch("payoutRequests", request._id, { checkRun: run, status: "sent", txHash, sentAt: Date.now(), decidedBy: owner._id, checkError: undefined, checks: 0 });
+    await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id, run });
     return null;
   },
 });
@@ -548,8 +547,10 @@ export const checkAgain = mutation({
     const request = await ctx.db.get("payoutRequests", args.requestId);
     if (!request || request.status !== "sent") throw new ConvexError({ code: "NOT_SENT", message: "That withdrawal isn't being checked." });
     if (Date.now() - (request.sentAt ?? 0) < STALE_SENT_MS) throw new ConvexError({ code: "TOO_SOON", message: "Its check is still running. Give it a few minutes." });
-    await ctx.db.patch("payoutRequests", request._id, { checks: 0, sentAt: Date.now() });
-    await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id });
+    // A new run: anything the old one still reports is ignored.
+    const run = Date.now();
+    await ctx.db.patch("payoutRequests", request._id, { checks: 0, sentAt: run, checkRun: run });
+    await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id, run });
     return null;
   },
 });
@@ -627,10 +628,10 @@ export const checkJob = internalQuery({
 // checked again every 30 seconds, ten times; anything else that doesn't match goes back to the owner
 // (status sending) with the reason. The creator can't cancel it then.
 export const check = internalAction({
-  args: { requestId: v.id("payoutRequests") },
+  args: { requestId: v.id("payoutRequests"), run: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    const job = await ctx.runQuery(internal.payouts.checkJob, args);
+    const job = await ctx.runQuery(internal.payouts.checkJob, { requestId: args.requestId });
     if (!job) return null;
     const chain = payoutChain();
     const usdc = USDC_BY_CHAIN[job.chainId];
@@ -640,7 +641,7 @@ export const check = internalAction({
       const rpc = chainDeps().rpc(chain.rpcUrl);
       const chainId = await rpc.getChainId();
       if (chainId !== job.chainId) {
-        await ctx.runMutation(internal.payouts.checked, { requestId: args.requestId, error: `MONAD_RPC_URL answers for chain ${chainId}, not ${job.chainId}.` });
+        await ctx.runMutation(internal.payouts.checked, { run: args.run, requestId: args.requestId, error: `MONAD_RPC_URL answers for chain ${chainId}, not ${job.chainId}.` });
         return null;
       }
       receipt = await rpc.getTransactionReceipt(job.txHash as Hex);
@@ -649,31 +650,33 @@ export const check = internalAction({
       console.error("payouts.check", unreachable);
     }
     if ((!receipt || unreachable) && job.checks + 1 < MAX_CHECKS) {
-      await ctx.runMutation(internal.payouts.checked, { requestId: args.requestId, retry: true });
+      await ctx.runMutation(internal.payouts.checked, { run: args.run, requestId: args.requestId, retry: true });
       return null;
     }
     if (unreachable) {
-      await ctx.runMutation(internal.payouts.checked, { requestId: args.requestId, error: "Monad didn't answer, so the transfer couldn't be checked. Check it again in a few minutes." });
+      await ctx.runMutation(internal.payouts.checked, { run: args.run, requestId: args.requestId, error: "Monad didn't answer, so the transfer couldn't be checked. Check it again in a few minutes." });
       return null;
     }
     const match = usdc
       ? matchTransfer({ receipt, usdc, to: job.address as Address, from: (chain.treasury ?? undefined) as Address | undefined, cents: job.amountCents, claimed: job.claimed })
       : { ok: false as const, message: "Payouts don't run on this network." };
-    await ctx.runMutation(internal.payouts.checked, match.ok ? { requestId: args.requestId, logIndex: match.logIndex } : { requestId: args.requestId, error: match.message });
+    await ctx.runMutation(internal.payouts.checked, match.ok ? { run: args.run, requestId: args.requestId, logIndex: match.logIndex } : { run: args.run, requestId: args.requestId, error: match.message });
     return null;
   },
 });
 
 export const checked = internalMutation({
-  args: { requestId: v.id("payoutRequests"), logIndex: v.optional(v.number()), error: v.optional(v.string()), retry: v.optional(v.boolean()) },
+  args: { requestId: v.id("payoutRequests"), run: v.optional(v.number()), logIndex: v.optional(v.number()), error: v.optional(v.string()), retry: v.optional(v.boolean()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const request = await ctx.db.get("payoutRequests", args.requestId);
     if (!request || request.status !== "sent" || !request.txHash) return null;
+    // Only the latest check run counts (checkAgain starts a new one).
+    if (request.checkRun !== undefined && args.run !== request.checkRun) return null;
     const checks = (request.checks ?? 0) + 1;
     if (args.retry) {
       await ctx.db.patch("payoutRequests", request._id, { checks });
-      await ctx.scheduler.runAfter(CHECK_EVERY_MS, internal.payouts.check, { requestId: request._id });
+      await ctx.scheduler.runAfter(CHECK_EVERY_MS, internal.payouts.check, { requestId: request._id, run: args.run });
       return null;
     }
     // Checked again here, in the same transaction as marking it paid, so two checks of one

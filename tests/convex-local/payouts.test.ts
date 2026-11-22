@@ -237,7 +237,8 @@ describe("withdrawals", () => {
     await owner.mutation(api.payouts.startSending, { requestId: second.requestId });
     await owner.mutation(api.payouts.recordSent, { requestId: second.requestId, txHash: TX });
     // Not on Monad yet: it checks again in 30 seconds.
-    await t.action(internal.payouts.check, { requestId: second.requestId });
+    const run = (await t.run((ctx) => ctx.db.get("payoutRequests", second.requestId)))!.checkRun;
+    await t.action(internal.payouts.check, { requestId: second.requestId, run });
     expect((await t.run((ctx) => ctx.db.get("payoutRequests", second.requestId)))).toMatchObject({ status: "sent", checks: 1 });
     mined = true;
     await t.finishAllScheduledFunctions(vi.runAllTimers);

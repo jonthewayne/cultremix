@@ -359,6 +359,8 @@ export const shopTables = {
     // Why the last check didn't find the transfer (status goes back to requested).
     checkError: v.optional(v.string()),
     checks: v.optional(v.number()),
+    // The current check run (recordSent, checkAgain); a check from an older run is ignored.
+    checkRun: v.optional(v.number()),
     payoutId: v.optional(v.id("payouts")),
     cancelReason: v.optional(v.string()),
     requestedAt: v.number(),
