@@ -119,7 +119,7 @@ export const markPaid = mutation({
   returns: v.object({ payoutId: v.id("payouts"), amountCents: v.number(), rows: v.number() }),
   handler: async (ctx, args) => {
     const owner = await requireOwner(ctx);
-    const reference = args.reference.trim().slice(0, 200);
+    let reference = args.reference.trim().slice(0, 200);
     if (!reference) throw new ConvexError({ code: "INVALID_INPUT", message: "Add the transaction hash or transfer reference." });
     const rows = await payableRows(ctx, args.recipientId);
     const amountCents = rows.reduce((sum, row) => sum + row.amountCents, 0);
@@ -127,6 +127,18 @@ export const markPaid = mutation({
       throw new ConvexError({ code: "CHANGED", message: "This balance changed since the page loaded. Check the new amount." });
     }
     if (amountCents <= 0) throw new ConvexError({ code: "NOTHING_DUE", message: "Nothing is payable to this creator." });
+    if (args.method === "usdc") {
+      // A USDC payment is recorded by its transaction hash, as withdrawals are, so one transfer can't
+      // count twice (a pasted Monadscan link works too).
+      const hash = /0x[0-9a-fA-F]{64}/u.exec(reference)?.[0]?.toLowerCase();
+      if (!hash) throw new ConvexError({ code: "INVALID_INPUT", message: "For USDC, paste the transaction hash (0x and 64 letters and numbers) or its Monadscan link." });
+      reference = hash;
+      const used =
+        (await ctx.db.query("payouts").withIndex("by_reference", (q) => q.eq("reference", hash)).first()) ??
+        (await ctx.db.query("payoutRequests").withIndex("by_txHash", (q) => q.eq("txHash", hash)).first());
+      if (used) throw new ConvexError({ code: "USED", message: "That transaction was already recorded for a payout." });
+    }
+
     const now = Date.now();
     const payoutId = await ctx.db.insert("payouts", {
       recipientId: args.recipientId,
@@ -415,8 +427,8 @@ const adminRequest = v.object({
   requestedAt: v.number(),
 });
 
-async function disputedIn(ctx: QueryCtx, requestId: Id<"payoutRequests">) {
-  const rows = await ctx.db.query("earnings").withIndex("by_payoutRequest", (q) => q.eq("payoutRequestId", requestId)).take(5000);
+async function disputedIn(ctx: QueryCtx, requestId: Id<"payoutRequests">, limit = 5000) {
+  const rows = await ctx.db.query("earnings").withIndex("by_payoutRequest", (q) => q.eq("payoutRequestId", requestId)).take(limit);
   const disputed = openDisputeCheck(ctx);
   let cents = 0;
   for (const row of rows) if (await disputed(row.orderId)) cents += row.amountCents;
@@ -432,7 +444,7 @@ export const openRequests = query({
     const chain = payoutChain();
     const requests = [];
     for (const status of OPEN) {
-      for (const row of await ctx.db.query("payoutRequests").withIndex("by_status_requested", (q) => q.eq("status", status)).take(200)) {
+      for (const row of await ctx.db.query("payoutRequests").withIndex("by_status_requested", (q) => q.eq("status", status)).take(50)) {
         const user = await ctx.db.get("users", row.userId);
         requests.push({
           id: row._id,
@@ -444,7 +456,9 @@ export const openRequests = query({
           status: row.status as "requested" | "sending" | "sent",
           txHash: row.txHash ?? null,
           checkError: row.checkError ?? null,
-          disputedCents: await disputedIn(ctx, row._id),
+          // A short look per row keeps the list within Convex's read limits; starting and recording
+          // check every locked row.
+          disputedCents: await disputedIn(ctx, row._id, 200),
           requestedAt: row.requestedAt,
         });
       }
@@ -489,6 +503,10 @@ export const recordSent = mutation({
     if (!/^0x[0-9a-f]{64}$/u.test(txHash)) throw new ConvexError({ code: "INVALID_INPUT", message: "Paste the transaction hash: 0x and 64 letters and numbers." });
     const request = await ctx.db.get("payoutRequests", args.requestId);
     if (!request || request.status !== "sending") throw new ConvexError({ code: "NOT_STARTED", message: "Start sending that withdrawal first." });
+    const disputed = await disputedIn(ctx, request._id);
+    if (disputed !== 0) {
+      throw new ConvexError({ code: "DISPUTED", message: `${usdcText(disputed)} USDC of it is now on an order with an open payment dispute. If you already sent it, record it once the dispute settles; otherwise cancel it.` });
+    }
     await ctx.db.patch("payoutRequests", request._id, { status: "sent", txHash, sentAt: Date.now(), decidedBy: owner._id, checkError: undefined, checks: 0 });
     await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id });
     return null;
@@ -507,13 +525,31 @@ export const cancelRequest = mutation({
     if (!request || (request.status !== "requested" && request.status !== "sending")) {
       throw new ConvexError({ code: "NOT_OPEN", message: request?.status === "sent" ? "Its transaction is being checked. Wait for the check to finish." : "That withdrawal isn't open." });
     }
-    if (request.txHash && !args.notPaid) {
-      throw new ConvexError({ code: "CONFIRM", message: "A transaction was recorded for this one. Cancel only if you're sure it didn't pay them." });
+    // Once sending started, the USDC may have gone out even before a hash was pasted.
+    if (request.status === "sending" && !args.notPaid) {
+      throw new ConvexError({ code: "CONFIRM", message: "You started sending this one. Cancel only if you're sure no USDC went to them for it." });
     }
     const reason = args.reason.trim().slice(0, 300) || "We couldn't send it this time.";
     await release(ctx, request);
     await ctx.db.patch("payoutRequests", request._id, { status: "canceled", cancelReason: reason, decidedAt: Date.now(), decidedBy: owner._id });
     await notifyPayout(ctx, { recipientId: request.userId, message: `Your withdrawal of ${usdcText(request.amountCents)} USDC was canceled: ${reason} Your earnings are available again.` });
+    return null;
+  },
+});
+
+// A sent withdrawal whose check never finished (an action that died, a deploy mid-check): after its
+// checks would have ended, the owner checks it again. Its hash stays.
+const STALE_SENT_MS = 10 * 30_000 + 5 * 60_000;
+export const checkAgain = mutation({
+  args: { requestId: v.id("payoutRequests") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    const request = await ctx.db.get("payoutRequests", args.requestId);
+    if (!request || request.status !== "sent") throw new ConvexError({ code: "NOT_SENT", message: "That withdrawal isn't being checked." });
+    if (Date.now() - (request.sentAt ?? 0) < STALE_SENT_MS) throw new ConvexError({ code: "TOO_SOON", message: "Its check is still running. Give it a few minutes." });
+    await ctx.db.patch("payoutRequests", request._id, { checks: 0, sentAt: Date.now() });
+    await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id });
     return null;
   },
 });

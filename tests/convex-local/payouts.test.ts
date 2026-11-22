@@ -107,18 +107,28 @@ describe("payouts", () => {
     const { creator } = await ledger(t);
     const owner = t.withIdentity(OWNER);
     // A balance that changed since the page loaded isn't recorded.
-    await expect(owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 6500, method: "usdc", reference: "0xabc" })).rejects.toThrow(/changed/u);
+    await expect(owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 6500, method: "usdc", reference: "0x" + "a".repeat(64) })).rejects.toThrow(/changed/u);
     await expect(owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 6000, method: "usdc", reference: "  " })).rejects.toThrow(/reference/u);
 
-    const done = await owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 6000, method: "usdc", reference: "0xabc" });
+    const done = await owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 6000, method: "usdc", reference: "0x" + "a".repeat(64) });
+    // The same transfer can't be recorded again, pasted any way.
+    await t.run(async (ctx) => {
+      const row = (await ctx.db.query("earnings").filter((q) => q.eq(q.field("state"), "pending")).first())!;
+      await ctx.db.patch("earnings", row._id, { state: "available" });
+    });
+    await expect(owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 900, method: "usdc", reference: "https://monadscan.com/tx/0x" + "A".repeat(64) })).rejects.toThrow(/already recorded/u);
+    await t.run(async (ctx) => {
+      const row = (await ctx.db.query("earnings").filter((q) => q.and(q.eq(q.field("state"), "available"), q.eq(q.field("amountCents"), 900))).first())!;
+      await ctx.db.patch("earnings", row._id, { state: "pending" });
+    });
     expect(done).toMatchObject({ amountCents: 6000, rows: 3 });
     const after = (await owner.query(api.payouts.balances, {})).creators[0];
     expect(after).toMatchObject({ availableCents: 0, paidCents: 7200, pendingCents: 900 });
     // Test earnings stay unpaid.
     const test = await t.run((ctx) => ctx.db.query("earnings").filter((q) => q.eq(q.field("simulated"), true)).first());
     expect(test?.state).toBe("available");
-    expect(await owner.query(api.payouts.history, {})).toMatchObject([{ username: "maker", amountCents: 6000, method: "usdc", reference: "0xabc" }]);
-    expect(await t.withIdentity(CREATOR).query(api.payouts.mine, {})).toMatchObject([{ amountCents: 6000, method: "usdc", reference: "0xabc" }]);
+    expect(await owner.query(api.payouts.history, {})).toMatchObject([{ username: "maker", amountCents: 6000, method: "usdc", reference: "0x" + "a".repeat(64) }]);
+    expect(await t.withIdentity(CREATOR).query(api.payouts.mine, {})).toMatchObject([{ amountCents: 6000, method: "usdc", reference: "0x" + "a".repeat(64) }]);
     await expect(owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 0, method: "usdc", reference: "again" })).rejects.toThrow(/Nothing is payable/u);
   });
 });
@@ -189,6 +199,8 @@ describe("withdrawals", () => {
     expect(retry).toMatchObject({ status: "sending", checkError: expect.stringMatching(/not 60.00 USDC/u) });
     await expect(me.mutation(api.payouts.cancelMine, { requestId: request.id })).rejects.toThrow();
     await expect(owner.mutation(api.payouts.cancelRequest, { requestId: request.id, reason: "x" })).rejects.toThrow(/sure/u);
+    // Record paid takes a USDC hash only once, whichever way it's pasted.
+    // (Record paid only covers unlocked rows, so the hash check is exercised once a payout is recorded.)
     // While locked, the balance shows as in a withdrawal, not available.
     expect((await owner.query(api.payouts.balances, {})).creators[0]).toMatchObject({ availableCents: 0, requestedCents: 6000 });
 

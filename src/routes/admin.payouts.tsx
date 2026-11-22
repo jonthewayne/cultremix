@@ -235,6 +235,7 @@ function WithdrawalRow({ request }: { request: Request }) {
   const start = useMutation(api.payouts.startSending);
   const recordSent = useMutation(api.payouts.recordSent);
   const cancel = useMutation(api.payouts.cancelRequest);
+  const checkAgain = useMutation(api.payouts.checkAgain);
   const [hash, setHash] = useState(request.txHash ?? "");
   const [reason, setReason] = useState("");
   const [notPaid, setNotPaid] = useState(false);
@@ -281,22 +282,29 @@ function WithdrawalRow({ request }: { request: Request }) {
           </button>
         </form>
       )}
-      {request.status === "sent" && <p className="text-sm text-muted-foreground">Checking the transfer on Monad…</p>}
+      {request.status === "sent" && (
+        <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          Checking the transfer on Monad…
+          <button type="button" className={adminQuietButton} onClick={() => void run(() => checkAgain({ requestId: id }))}>
+            Check again
+          </button>
+        </p>
+      )}
       {request.checkError && <p className="text-sm font-semibold text-destructive">Last check: {request.checkError}</p>}
       {request.status !== "sent" && (
         <div className="flex flex-wrap items-center gap-2">
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why cancel (they'll see it)" aria-label="Why cancel" className={adminInput} />
-          {request.txHash && (
+          {request.status === "sending" && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={notPaid} onChange={(e) => setNotPaid(e.target.checked)} />
-              I'm sure that transaction didn't pay them
+              I'm sure no USDC went to them for this
             </label>
           )}
           <button
             type="button"
             className={adminQuietButton}
-            disabled={Boolean(request.txHash) && !notPaid}
-            onClick={() => void run(() => cancel({ requestId: id, reason, ...(request.txHash ? { notPaid } : {}) }))}
+            disabled={request.status === "sending" && !notPaid}
+            onClick={() => void run(() => cancel({ requestId: id, reason, ...(request.status === "sending" ? { notPaid } : {}) }))}
           >
             Cancel
           </button>

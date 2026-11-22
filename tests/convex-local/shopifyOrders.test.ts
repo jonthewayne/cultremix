@@ -647,7 +647,7 @@ describe("chargebacks and inquiries (INV-23)", () => {
     // Open: it stays Available in the ledger, but payouts skip it and its creator sees it on hold.
     await deliver(t, { topic: "disputes/create", body: dispute("needs_response") });
     expect(await balance()).toMatchObject({ availableCents: 0, disputedCents: 270 });
-    await expect(owner.mutation(api.payouts.markPaid, { recipientId: b, expectedCents: 0, method: "usdc", reference: "0x1" })).rejects.toThrow(
+    await expect(owner.mutation(api.payouts.markPaid, { recipientId: b, expectedCents: 0, method: "usdc", reference: "0x" + "1".repeat(64) })).rejects.toThrow(
       /Nothing is payable/u,
     );
     const mine = await t.withIdentity({ subject: "auth-b" }).query(api.earnings.mine, {});
@@ -657,7 +657,7 @@ describe("chargebacks and inquiries (INV-23)", () => {
     // Won: payable again.
     await deliver(t, { topic: "disputes/update", body: dispute("won") });
     expect(await balance()).toMatchObject({ availableCents: 270, disputedCents: 0 });
-    expect(await owner.mutation(api.payouts.markPaid, { recipientId: b, expectedCents: 270, method: "usdc", reference: "0x1" })).toMatchObject({
+    expect(await owner.mutation(api.payouts.markPaid, { recipientId: b, expectedCents: 270, method: "usdc", reference: "0x" + "1".repeat(64) })).toMatchObject({
       amountCents: 270,
       rows: 1,
     });
