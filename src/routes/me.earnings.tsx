@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { api } from "../../convex/_generated/api";
 import { CrMark } from "~/components/cr/CrMark";
+import { PayoutPanel } from "~/components/earnings/PayoutPanel";
 import { SiteHeader } from "~/components/cr/SiteHeader";
 import { formatCents } from "~/lib/money";
 import { requireAuthenticatedRoute } from "~/lib/route-guards";
@@ -20,6 +21,7 @@ const ROLE_LABEL: Record<string, string> = {
   upstream: "Your original",
   affiliate: "Your link",
   brand: "Your brand",
+  artist: "Credited as an artist",
 };
 
 const KIND_LABEL = { sale: "Sale", refund: "Refund", cancel: "Canceled", dispute: "Chargeback" } as const;
@@ -62,6 +64,8 @@ function EarningsPage() {
           <Total label="Available" cents={data?.totals.availableCents} />
           <Total label="Paid" cents={data?.totals.paidCents} />
         </section>
+
+        <PayoutPanel />
 
         {hasTest && data && (
           <p className="mt-4 rounded-2xl border-2 border-dashed border-border px-4 py-3 text-sm text-muted-foreground">

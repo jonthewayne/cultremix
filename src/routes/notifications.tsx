@@ -100,7 +100,8 @@ function NotificationRow({ item, isNew, now }: { item: Notification; isNew: bool
     item.kind === "kept_ready" ||
     item.kind === "order_attention" ||
     item.kind === "ops_alert" ||
-    item.kind === "artist_claim";
+    item.kind === "artist_claim" ||
+    item.kind === "payout";
   const body = (
     <>
       {fromCultRemix ? (
@@ -108,7 +109,7 @@ function NotificationRow({ item, isNew, now }: { item: Notification; isNew: bool
           aria-hidden
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-[22%] bg-black text-2xl font-black text-white md:size-12"
         >
-          {isSale ? "$" : item.kind === "kept_ready" || item.kind === "restored" ? "✓" : "!"}
+          {isSale || item.kind === "payout" ? "$" : item.kind === "kept_ready" || item.kind === "restored" ? "✓" : "!"}
         </span>
       ) : (
         <Avatar username={name ?? "?"} image={item.actor.image} className="size-11 md:size-12" />
@@ -159,7 +160,7 @@ function NotificationRow({ item, isNew, now }: { item: Notification; isNew: bool
       {item.kind === "takedown" ? (
         // Its message has its own email link, and a link can't hold another, so this row isn't one.
         <div className={rowClass}>{body}</div>
-      ) : isSale ? (
+      ) : isSale || item.kind === "payout" ? (
         <Link to="/me/earnings" className={cn(rowClass, "hover:bg-neutral-50")}>
           {body}
         </Link>
@@ -226,6 +227,8 @@ function Message({ item }: { item: Notification }) {
       return <SaleMessage item={item} />;
     case "ops_alert":
       return <>{item.alert || "Something needs you in Admin."}</>;
+    case "payout":
+      return <>{item.payout || "There's news about your payout."}</>;
     case "artist_claim":
       return <>{item.artistClaim?.message || "Your artist page claim was decided."}</>;
     case "order_attention":

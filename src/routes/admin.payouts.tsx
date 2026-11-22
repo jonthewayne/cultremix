@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
-import { AdminSection, adminButton } from "~/components/admin/AdminSection";
+import { AdminSection, adminButton, adminInput, adminQuietButton } from "~/components/admin/AdminSection";
+import type { Id } from "../../convex/_generated/dataModel";
 import { useCurrentUser } from "~/hooks/use-auth";
 import { errorMessage } from "~/lib/imagePrep";
 import { formatCents } from "~/lib/money";
@@ -62,9 +63,11 @@ function Payouts() {
 
   return (
     <div className="space-y-6">
+      <Withdrawals />
+      <TaxForms />
       <AdminSection
         title="Payouts"
-        description="Creators' earnings become Available 30 days after an order ships. Send the money (USDC on Monad to their wallet, or a bank transfer), then record it here; those earnings become Paid, and a later refund comes off the next payout. Earnings on an order with an open payment dispute wait until it's over. Test orders are never paid."
+        description="Everyone's balances. Creators' earnings become Available 30 days after an order ships. Creators withdraw above; use Record paid below only for a payment made another way, or to correct one. A later refund comes off the next payout. Earnings on an order with an open payment dispute wait until it's over. Test orders are never paid."
         action={
           <button type="button" disabled={!balances} onClick={download} className={adminButton}>
             Download CSV
@@ -151,7 +154,7 @@ function CreatorRow({ creator, minimumCents }: { creator: Creator; minimumCents:
         </span>
       </div>
       <p className="mt-2 break-all text-xs text-muted-foreground">
-        {creator.walletAddress ? <>Monad wallet <span className="font-mono">{creator.walletAddress}</span></> : "No Monad wallet yet."}
+        {creator.walletAddress ? <>CultRemix signing wallet <span className="font-mono">{creator.walletAddress}</span> (it signs their Monad records; never pay to it)</> : "No signing wallet yet."}
       </p>
       {creator.availableCents > 0 && (
         <form
@@ -192,3 +195,110 @@ function CreatorRow({ creator, minimumCents }: { creator: Creator; minimumCents:
   );
 }
 
+
+type Request = FunctionReturnType<typeof api.payouts.openRequests>["requests"][number];
+
+// Creators' withdrawals waiting to be sent: send each one's USDC from the treasury, then paste the
+// transaction hash. CultRemix finds the transfer on Monad before marking it paid.
+function Withdrawals() {
+  const data = useQuery(api.payouts.openRequests, {});
+  if (!data) return null;
+  return (
+    <AdminSection
+      title="Withdrawals"
+      description={`Send each one as USDC on ${data.network} from the treasury, then paste the transaction hash. One transaction can pay several creators. CultRemix checks the transfer (the right token, amount, and address) before marking it paid and telling the creator.`}
+    >
+      {data.requests.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No withdrawals waiting.</p>
+      ) : (
+        <>
+          <p className="text-sm">
+            <span className="font-bold">{(data.totalCents / 100).toFixed(2)} USDC</span> to send. USDC contract <span className="break-all font-mono text-xs">{data.usdcContract}</span>
+          </p>
+          <ul className="mt-3 divide-y divide-border">
+            {data.requests.map((request) => (
+              <WithdrawalRow key={request.id} request={request} />
+            ))}
+          </ul>
+        </>
+      )}
+    </AdminSection>
+  );
+}
+
+function WithdrawalRow({ request }: { request: Request }) {
+  const recordSent = useMutation(api.payouts.recordSent);
+  const cancel = useMutation(api.payouts.cancelRequest);
+  const [hash, setHash] = useState(request.txHash ?? "");
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const run = async (action: () => Promise<unknown>) => {
+    setNote("");
+    try {
+      await action();
+    } catch (err) {
+      setNote(errorMessage(err));
+    }
+  };
+  return (
+    <li className="space-y-2 py-4">
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="font-mono text-lg font-black">{request.usdc} USDC</span>
+        <span className="font-bold">@{request.username ?? "member"}</span>
+        <span className="text-sm text-muted-foreground">asked {new Date(request.requestedAt).toLocaleString()}</span>
+      </p>
+      <p className="break-all font-mono text-sm select-all">{request.address}</p>
+      {request.status === "sent" ? (
+        <p className="text-sm text-muted-foreground">Checking the transfer on Monad…</p>
+      ) : (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => recordSent({ requestId: request.id as Id<"payoutRequests">, txHash: hash }));
+          }}
+        >
+          <input value={hash} onChange={(e) => setHash(e.target.value)} placeholder="Transaction hash, 0x…" aria-label="Transaction hash" className={cn(adminInput, "min-w-0 flex-1 font-mono")} />
+          <button type="submit" disabled={!hash.trim()} className={adminButton}>
+            Sent
+          </button>
+        </form>
+      )}
+      {request.checkError && <p className="text-sm font-semibold text-destructive">Last check: {request.checkError}</p>}
+      <div className="flex flex-wrap gap-2">
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why cancel (they'll see it)" aria-label="Why cancel" className={adminInput} />
+        <button type="button" className={adminQuietButton} onClick={() => void run(() => cancel({ requestId: request.id as Id<"payoutRequests">, reason }))}>
+          Cancel
+        </button>
+      </div>
+      {note && <p className="text-sm font-semibold text-destructive">{note}</p>}
+    </li>
+  );
+}
+
+// Payout addresses, and whether each creator's tax form (W-9 or W-8BEN, by email) is on file.
+// Withdraw opens only once it is.
+function TaxForms() {
+  const accounts = useQuery(api.payouts.accounts, {});
+  const setTaxForm = useMutation(api.payouts.setTaxForm);
+  if (!accounts || accounts.length === 0) return null;
+  return (
+    <AdminSection title="Payout addresses" description="Withdraw opens for a creator once their tax form is on file and a new address has waited 48 hours. CultRemix keeps no tax ID; the form stays wherever you keep it.">
+      <ul className="divide-y divide-border text-sm">
+        {accounts.map((account) => (
+          <li key={account.userId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              <span className="font-bold">@{account.username ?? "member"}</span>{" "}
+              <span className="break-all font-mono text-xs">{account.address}</span>
+              {account.holdUntil && <span className="text-muted-foreground"> · new, usable {new Date(account.holdUntil).toLocaleString()}</span>}
+            </span>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={account.taxForm} onChange={(e) => void setTaxForm({ userId: account.userId as Id<"users">, onFile: e.target.checked })} />
+              Tax form on file
+            </label>
+          </li>
+        ))}
+      </ul>
+    </AdminSection>
+  );
+}

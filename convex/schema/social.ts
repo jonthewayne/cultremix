@@ -37,6 +37,8 @@ export const notificationKindValidator = v.union(
   v.literal("ops_alert"),
   // An artist page claim was decided (convex/artists.ts); note says how, artistSlug which page.
   v.literal("artist_claim"),
+  // A withdrawal was sent, paid, or canceled (convex/payouts.ts); note says how.
+  v.literal("payout"),
 );
 
 export const socialTables = {

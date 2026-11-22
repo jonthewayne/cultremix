@@ -1,6 +1,16 @@
 # Creator payouts — withdraw what you're owed
 
-Status: planned, not started. After judging; the first earnings become payable in mid-November 2026.
+Status: USDC withdrawals built November 22, 2026 (sections 1, 2, 3 for USDC, and 4's notices); bank and card payouts wait for the provider choice.
+
+## As built (November 22, 2026)
+
+- **How you get paid** on /me/earnings: a creator pastes a wallet address they own (Coinbase, Coinbase Wallet, any Monad wallet). It must be a valid address and not CultRemix's (the relayer, the registry, the member's own signing wallet, the USDC contract). Saving or changing it notifies and emails them and starts a 48-hour hold. It can't change while a withdrawal is open.
+- **Tax form:** the owner ticks "Tax form on file" in Admin, Payouts once the creator's W-9 or W-8BEN has come in by email. CultRemix stores no tax ID. Withdraw stays closed until then.
+- **Withdraw:** the whole payable balance (real orders, matured, no open dispute), at least $50, one open request at a time. Its earnings rows are locked (`earnings.payoutRequestId`) so neither another withdrawal nor Record paid can cover them; the owner gets a notification. The creator can cancel until it's sent.
+- **Send:** Admin, Payouts, Withdrawals lists each request's amount in USDC and address, and the total to send. The owner sends from the treasury (one transaction can pay several) and pastes the hash. CultRemix reads the receipt on Monad (`convex/lib/payoutRules.ts` matchTransfer): a successful transaction with a USDC Transfer log from Circle's contract to that address for exactly that amount, a log no other request claimed. Not mined yet: it checks again every 30 seconds, ten times. A mismatch sends the request back to waiting with the reason. A match creates the payout record, marks the rows Paid, and notifies and emails the creator with a Monadscan link. The owner can cancel any open request, which releases its rows.
+- Record paid stays for payments made another way and corrections; it can't cover locked rows.
+- Code: `convex/payouts.ts`, `convex/lib/payoutRules.ts`, `src/components/earnings/PayoutPanel.tsx`, `src/routes/admin.payouts.tsx`; tests in `tests/unit/payoutRules.test.ts` and `tests/convex-local/payouts.test.ts`.
+- **Not built:** bank and card payouts (provider undecided), the yearly per-creator total for 1099s, and the treasury balance on Admin, Overview. The lawyer and accountant review (decision 5) still comes before the first real payout.
 Decided by Jon, 2026-10-13. Related: docs/hackathon/whats-left.md ("Creators are paid to a wallet they own"), docs/plans/2026-10-13-feat-live-sessions.md.
 
 ## Decisions

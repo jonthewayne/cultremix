@@ -91,6 +91,7 @@ import type * as lib_paging from "../lib/paging.js";
 import type * as lib_paidAttempts from "../lib/paidAttempts.js";
 import type * as lib_partsReader from "../lib/partsReader.js";
 import type * as lib_passwordAuth from "../lib/passwordAuth.js";
+import type * as lib_payoutRules from "../lib/payoutRules.js";
 import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_phone from "../lib/phone.js";
 import type * as lib_photoShoots from "../lib/photoShoots.js";
@@ -292,6 +293,7 @@ declare const fullApi: ApiFromModules<{
   "lib/paidAttempts": typeof lib_paidAttempts;
   "lib/partsReader": typeof lib_partsReader;
   "lib/passwordAuth": typeof lib_passwordAuth;
+  "lib/payoutRules": typeof lib_payoutRules;
   "lib/permissions": typeof lib_permissions;
   "lib/phone": typeof lib_phone;
   "lib/photoShoots": typeof lib_photoShoots;

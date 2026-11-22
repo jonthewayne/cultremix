@@ -326,6 +326,48 @@ export const shopTables = {
     .index("by_recipient_paidAt", ["recipientId", "paidAt"])
     .index("by_paidAt", ["paidAt"]),
 
+  // Where a creator is paid (convex/payouts.ts): USDC on Monad to a wallet they own. A new or changed
+  // address waits ADDRESS_HOLD_MS before a payout can go to it. taxForm: the owner has the creator's
+  // W-9 or W-8BEN on file (it comes by email; CultRemix stores no tax ID).
+  payoutAccounts: defineTable({
+    userId: v.id("users"),
+    usdcAddress: v.string(),
+    addressSetAt: v.number(),
+    holdUntil: v.number(),
+    taxForm: v.optional(v.object({ at: v.number(), by: v.id("users") })),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
+
+  // A creator's withdrawal of their payable balance (convex/payouts.ts). requested: its earnings are
+  // locked and the owner sends the USDC. sent: the owner gave a transaction hash and it's being
+  // checked on Monad. paid: the check found the transfer; the rows are Paid (payoutId). canceled:
+  // the creator or the owner called it off, or the check failed; its rows are released.
+  payoutRequests: defineTable({
+    userId: v.id("users"),
+    amountCents: v.number(),
+    rows: v.number(),
+    method: v.literal("usdc"),
+    // The address as it was when asked for.
+    address: v.string(),
+    chainId: v.number(),
+    status: v.union(v.literal("requested"), v.literal("sent"), v.literal("paid"), v.literal("canceled")),
+    txHash: v.optional(v.string()),
+    // The transfer's log in that transaction, so a batch can't pay one transfer twice.
+    logIndex: v.optional(v.number()),
+    // Why the last check didn't find the transfer (status goes back to requested).
+    checkError: v.optional(v.string()),
+    checks: v.optional(v.number()),
+    payoutId: v.optional(v.id("payouts")),
+    cancelReason: v.optional(v.string()),
+    requestedAt: v.number(),
+    sentAt: v.optional(v.number()),
+    decidedAt: v.optional(v.number()),
+    decidedBy: v.optional(v.id("users")),
+  })
+    .index("by_user_requested", ["userId", "requestedAt"])
+    .index("by_status_requested", ["status", "requestedAt"])
+    .index("by_txHash", ["txHash"]),
+
   // What the last "Connect Printful" or "Connect Shopify" in Admin found (convex/integrations.ts),
   // and Printful's webhook signing key from its webhook setup. Internal only: no public function
   // returns webhookSecret. PRINTFUL_WEBHOOK_SECRET in the env, when set, wins over it.
@@ -457,12 +499,15 @@ export const shopTables = {
     maturesAt: v.optional(v.number()),
     // The payout that paid it (convex/payouts.ts), once paid.
     payoutId: v.optional(v.id("payouts")),
+    // A creator's open withdrawal covering it (payoutRequests): locked so it can't be asked for twice.
+    payoutRequestId: v.optional(v.id("payoutRequests")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_recipient_state", ["recipientId", "state"])
     .index("by_recipient_created", ["recipientId", "createdAt"])
     .index("by_orderItem_unit", ["orderItemId", "unit"])
+    .index("by_payoutRequest", ["payoutRequestId"])
     .index("by_order", ["orderId"])
     .index("by_state_maturesAt", ["state", "maturesAt"]),
 

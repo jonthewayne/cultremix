@@ -132,6 +132,18 @@ export async function notifyArtistClaim(ctx: MutationCtx, args: { recipientId: I
   return id;
 }
 
+// Tells a member about their payout address or a withdrawal (convex/payouts.ts).
+export async function notifyPayout(ctx: MutationCtx, args: { recipientId: Id<"users">; message: string }) {
+  const id = await ctx.db.insert("notifications", {
+    recipientId: args.recipientId,
+    kind: "payout",
+    note: args.message.slice(0, 500),
+    createdAt: Date.now(),
+  });
+  await bumpUnread(ctx, args.recipientId);
+  return id;
+}
+
 // Tells an admin about something that needs them (convex/opsAlerts.ts).
 export async function notifyOpsAlert(ctx: MutationCtx, args: { recipientId: Id<"users">; message: string }) {
   const id = await ctx.db.insert("notifications", {

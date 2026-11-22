@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../convex/_generated/api";
+import { encodeAbiParameters, pad } from "viem";
+import { api, internal } from "../../convex/_generated/api";
+import { setChainDepsForTests } from "../../convex/lib/chain/deps";
+import { USDC_BY_CHAIN } from "../../convex/lib/payoutRules";
+import type { ChainReceipt, ChainRpc } from "../../convex/lib/chain/rpc";
 import { newTest } from "./setup";
 import type { Id } from "../../convex/_generated/dataModel";
 
@@ -13,6 +17,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
+  setChainDepsForTests(null);
 });
 
 // A creator with matured earnings from real orders (two sales and a refund taken after one
@@ -115,3 +121,106 @@ describe("payouts", () => {
   });
 });
 
+
+const PAYOUT_ADDRESS = "0x1111111111111111111111111111111111111111";
+const TX = "0x" + "ab".repeat(32);
+const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef" as const;
+
+// A Monad whose only transaction is a USDC transfer of these units to this address.
+function fakeMonad(receipt: () => ChainReceipt | null) {
+  const rpc = { getTransactionReceipt: async () => receipt() } as unknown as ChainRpc;
+  setChainDepsForTests({ rpc: () => rpc });
+}
+function usdcReceipt(to: string, units: bigint): ChainReceipt {
+  return {
+    transactionHash: TX as `0x${string}`,
+    status: "success",
+    blockNumber: 1n,
+    blockHash: ("0x" + "cd".repeat(32)) as `0x${string}`,
+    logs: [
+      {
+        address: USDC_BY_CHAIN[10143],
+        topics: [TRANSFER, pad("0x2222222222222222222222222222222222222222"), pad(to as `0x${string}`)],
+        data: encodeAbiParameters([{ type: "uint256" }], [units]),
+        logIndex: 0,
+      } as never,
+    ],
+  };
+}
+
+describe("withdrawals", () => {
+  it("takes an address, waits out its hold and the tax form, locks the balance, and pays only once Monad shows the transfer", async () => {
+    const t = newTest();
+    vi.stubEnv("DEPLOYMENT_ENV", "dev");
+    const { creator } = await ledger(t);
+    const me = t.withIdentity(CREATOR);
+    const owner = t.withIdentity(OWNER);
+
+    // Refused: the member's own signing wallet. Accepted: their own wallet, then a 48-hour hold.
+    await expect(me.mutation(api.payouts.setAddress, { address: "0x00000000000000000000000000000000000000aa" })).rejects.toThrow(/belongs to CultRemix/u);
+    await me.mutation(api.payouts.setAddress, { address: PAYOUT_ADDRESS });
+    expect(await me.query(api.payouts.myPayouts, {})).toMatchObject({ payableCents: 6000, blocked: "hold" });
+    await expect(me.mutation(api.payouts.withdraw, {})).rejects.toThrow(/48 hours/u);
+    vi.advanceTimersByTime(48 * 60 * 60 * 1000 + 1);
+    expect(await me.query(api.payouts.myPayouts, {})).toMatchObject({ blocked: "tax_form" });
+    await owner.mutation(api.payouts.setTaxForm, { userId: creator, onFile: true });
+    expect(await me.query(api.payouts.myPayouts, {})).toMatchObject({ blocked: null });
+
+    // Withdraw locks exactly the payable rows; nothing can be asked for or recorded twice.
+    const { amountCents } = await me.mutation(api.payouts.withdraw, {});
+    expect(amountCents).toBe(6000);
+    await expect(me.mutation(api.payouts.withdraw, {})).rejects.toThrow(/already/u);
+    expect((await owner.query(api.payouts.balances, {})).creators[0]).toMatchObject({ availableCents: 6000 });
+    await expect(owner.mutation(api.payouts.markPaid, { recipientId: creator, expectedCents: 6000, method: "usdc", reference: "x" })).rejects.toThrow(/changed/u);
+    await expect(me.mutation(api.payouts.setAddress, { address: "0x3333333333333333333333333333333333333333" })).rejects.toThrow(/on its way/u);
+    const [request] = (await owner.query(api.payouts.openRequests, {})).requests;
+    expect(request).toMatchObject({ usdc: "60.00", address: PAYOUT_ADDRESS, status: "requested" });
+
+    // A transaction that sent the wrong amount goes back to waiting, with the reason.
+    fakeMonad(() => usdcReceipt(PAYOUT_ADDRESS, 50_000_000n));
+    await owner.mutation(api.payouts.recordSent, { requestId: request.id, txHash: TX });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const retry = (await owner.query(api.payouts.openRequests, {})).requests[0];
+    expect(retry).toMatchObject({ status: "requested", checkError: expect.stringMatching(/not 60.00 USDC/u) });
+
+    // The right one: paid, the rows are Paid, and the member hears.
+    fakeMonad(() => usdcReceipt(PAYOUT_ADDRESS, 60_000_000n));
+    await owner.mutation(api.payouts.recordSent, { requestId: request.id, txHash: TX });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await owner.query(api.payouts.openRequests, {})).requests).toHaveLength(0);
+    const mine = await me.query(api.payouts.myPayouts, {});
+    expect(mine).toMatchObject({ payableCents: 0, open: null, past: [{ status: "paid", amountCents: 6000 }] });
+    expect(await me.query(api.payouts.mine, {})).toMatchObject([{ amountCents: 6000, method: "usdc", reference: TX }]);
+    const paid = await t.run((ctx) => ctx.db.query("earnings").filter((q) => q.eq(q.field("state"), "paid")).collect());
+    expect(paid.reduce((sum, row) => sum + row.amountCents, 0)).toBe(1200 + 6000);
+    const notes = await t.run((ctx) => ctx.db.query("notifications").filter((q) => q.eq(q.field("recipientId"), creator)).collect());
+    expect(notes.at(-1)).toMatchObject({ kind: "payout", note: expect.stringMatching(/60.00 USDC is on its way/u) });
+  });
+
+  it("releases a canceled withdrawal's earnings, and waits for a transaction not on Monad yet", async () => {
+    const t = newTest();
+    vi.stubEnv("DEPLOYMENT_ENV", "dev");
+    const { creator } = await ledger(t);
+    const me = t.withIdentity(CREATOR);
+    const owner = t.withIdentity(OWNER);
+    await me.mutation(api.payouts.setAddress, { address: PAYOUT_ADDRESS });
+    vi.advanceTimersByTime(48 * 60 * 60 * 1000 + 1);
+    await owner.mutation(api.payouts.setTaxForm, { userId: creator, onFile: true });
+    const first = await me.mutation(api.payouts.withdraw, {});
+    await me.mutation(api.payouts.cancelMine, { requestId: first.requestId });
+    expect(await me.query(api.payouts.myPayouts, {})).toMatchObject({ payableCents: 6000, open: null });
+
+    const second = await me.mutation(api.payouts.withdraw, {});
+    let mined = false;
+    fakeMonad(() => (mined ? usdcReceipt(PAYOUT_ADDRESS, 60_000_000n) : null));
+    await owner.mutation(api.payouts.recordSent, { requestId: second.requestId, txHash: TX });
+    // Not on Monad yet: it checks again in 30 seconds.
+    await t.action(internal.payouts.check, { requestId: second.requestId });
+    expect((await t.run((ctx) => ctx.db.get("payoutRequests", second.requestId)))).toMatchObject({ status: "sent", checks: 1 });
+    mined = true;
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await t.run((ctx) => ctx.db.get("payoutRequests", second.requestId)))?.status).toBe("paid");
+    // Only the member can cancel their own, and only before it's sent; only the owner sends.
+    await expect(t.withIdentity(CREATOR).mutation(api.payouts.recordSent, { requestId: second.requestId, txHash: TX })).rejects.toThrow();
+  });
+});
