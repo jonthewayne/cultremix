@@ -35,5 +35,8 @@ describe("creator payout rules", () => {
     expect(matchTransfer({ receipt: { status: "success", logs: [log(TO, 50_120_000n, 0, "0x4444444444444444444444444444444444444444")] }, usdc: USDC, to: TO, cents: 5012 })).toMatchObject({ ok: false, message: expect.stringMatching(/didn't send USDC/u) });
     expect(matchTransfer({ receipt: { status: "reverted", logs: receipt.logs }, usdc: USDC, to: TO, cents: 5012 })).toMatchObject({ ok: false });
     expect(matchTransfer({ receipt: null, usdc: USDC, to: TO, cents: 5012 })).toMatchObject({ ok: false });
+    // From the treasury only, when one is named.
+    expect(matchTransfer({ receipt, usdc: USDC, to: TO, cents: 5012, from: "0x2222222222222222222222222222222222222222" })).toMatchObject({ ok: true });
+    expect(matchTransfer({ receipt, usdc: USDC, to: TO, cents: 5012, from: "0x5555555555555555555555555555555555555555" })).toMatchObject({ ok: false });
   });
 });

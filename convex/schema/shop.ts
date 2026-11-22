@@ -324,7 +324,8 @@ export const shopTables = {
     paidAt: v.number(),
   })
     .index("by_recipient_paidAt", ["recipientId", "paidAt"])
-    .index("by_paidAt", ["paidAt"]),
+    .index("by_paidAt", ["paidAt"])
+    .index("by_reference", ["reference"]),
 
   // Where a creator is paid (convex/payouts.ts): USDC on Monad to a wallet they own. A new or changed
   // address waits ADDRESS_HOLD_MS before a payout can go to it. taxForm: the owner has the creator's
@@ -339,9 +340,10 @@ export const shopTables = {
   }).index("by_user", ["userId"]),
 
   // A creator's withdrawal of their payable balance (convex/payouts.ts). requested: its earnings are
-  // locked and the owner sends the USDC. sent: the owner gave a transaction hash and it's being
-  // checked on Monad. paid: the check found the transfer; the rows are Paid (payoutId). canceled:
-  // the creator or the owner called it off, or the check failed; its rows are released.
+  // locked; the creator can still cancel. sending: the owner started sending it, so only the owner
+  // can call it off (a check that didn't find the transfer comes back here too). sent: the owner gave
+  // a transaction hash and it's being checked on Monad. paid: the check found the transfer; the rows
+  // are Paid (payoutId). canceled: called off; its rows are released.
   payoutRequests: defineTable({
     userId: v.id("users"),
     amountCents: v.number(),
@@ -350,7 +352,7 @@ export const shopTables = {
     // The address as it was when asked for.
     address: v.string(),
     chainId: v.number(),
-    status: v.union(v.literal("requested"), v.literal("sent"), v.literal("paid"), v.literal("canceled")),
+    status: v.union(v.literal("requested"), v.literal("sending"), v.literal("sent"), v.literal("paid"), v.literal("canceled")),
     txHash: v.optional(v.string()),
     // The transfer's log in that transaction, so a batch can't pay one transfer twice.
     logIndex: v.optional(v.number()),

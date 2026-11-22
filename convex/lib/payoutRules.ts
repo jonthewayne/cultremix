@@ -59,6 +59,8 @@ export function matchTransfer(args: {
   receipt: { status: "success" | "reverted"; logs: ReadonlyArray<Pick<Log, "address" | "topics" | "data" | "logIndex">> } | null;
   usdc: Address;
   to: Address;
+  // When given, the transfer must come from this address (the treasury).
+  from?: Address;
   cents: number;
   claimed?: ReadonlyArray<number>;
 }): TransferMatch {
@@ -74,6 +76,7 @@ export function matchTransfer(args: {
     sawUsdc = true;
     const to = ("0x" + topics[2].slice(-40)).toLowerCase();
     if (to !== recipient) continue;
+    if (args.from && ("0x" + topics[1].slice(-40)).toLowerCase() !== args.from.toLowerCase()) continue;
     if (BigInt(log.data) !== want) continue;
     const index = log.logIndex ?? -1;
     if (args.claimed?.includes(index)) continue;

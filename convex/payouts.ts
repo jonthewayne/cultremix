@@ -53,8 +53,10 @@ const balanceValidator = v.object({
   email: v.optional(v.string()),
   creatorNumber: v.optional(v.number()),
   walletAddress: v.optional(v.string()),
-  // Payable now.
+  // Payable now (not in a withdrawal).
   availableCents: v.number(),
+  // Available, but locked in the creator's open withdrawal (Withdrawals above).
+  requestedCents: v.number(),
   // Matured, but on orders with an open payment dispute.
   disputedCents: v.number(),
   pendingCents: v.number(),
@@ -68,7 +70,7 @@ export const balances = query({
   returns: v.object({ minimumCents: v.number(), creators: v.array(balanceValidator) }),
   handler: async (ctx) => {
     await requireOwner(ctx);
-    const byRecipient = new Map<Id<"users">, { available: number; disputed: number; pending: number; paid: number; rows: number }>();
+    const byRecipient = new Map<Id<"users">, { available: number; requested: number; disputed: number; pending: number; paid: number; rows: number }>();
     const disputed = openDisputeCheck(ctx);
     for (const state of ["available", "pending", "held", "paid"] as const) {
       const rows = await ctx.db
@@ -77,8 +79,9 @@ export const balances = query({
         .take(SCAN);
       for (const row of rows) {
         if (row.simulated) continue;
-        const entry = byRecipient.get(row.recipientId) ?? { available: 0, disputed: 0, pending: 0, paid: 0, rows: 0 };
-        if (state === "available" && (await disputed(row.orderId))) entry.disputed += row.amountCents;
+        const entry = byRecipient.get(row.recipientId) ?? { available: 0, requested: 0, disputed: 0, pending: 0, paid: 0, rows: 0 };
+        if (state === "available" && row.payoutRequestId) entry.requested += row.amountCents;
+        else if (state === "available" && (await disputed(row.orderId))) entry.disputed += row.amountCents;
         else if (state === "available") {
           entry.available += row.amountCents;
           entry.rows += 1;
@@ -97,13 +100,14 @@ export const balances = query({
         ...(user?.creatorNumber !== undefined ? { creatorNumber: user.creatorNumber } : {}),
         ...(user?.walletAddress ? { walletAddress: user.walletAddress } : {}),
         availableCents: entry.available,
+        requestedCents: entry.requested,
         disputedCents: entry.disputed,
         pendingCents: entry.pending,
         paidCents: entry.paid,
         rows: entry.rows,
       });
     }
-    creators.sort((a, b) => b.availableCents - a.availableCents || b.disputedCents - a.disputedCents || b.pendingCents - a.pendingCents);
+    creators.sort((a, b) => b.availableCents + b.requestedCents - (a.availableCents + a.requestedCents) || b.disputedCents - a.disputedCents || b.pendingCents - a.pendingCents);
     return { minimumCents: MIN_PAYOUT_CENTS, creators };
   },
 });
@@ -202,11 +206,13 @@ function payoutChain(env: Record<string, string | undefined> = process.env) {
     network,
     rpcUrl: env.MONAD_RPC_URL?.trim() || network.rpcUrl,
     usdc: USDC_BY_CHAIN[network.chainId],
-    forbidden: [settings.registryAddress, settings.relayerAddress],
+    forbidden: [settings.registryAddress, settings.relayerAddress, env.PAYOUT_TREASURY_ADDRESS?.trim()],
+    // The wallet payouts are sent from. When set, a transfer only counts if it came from it.
+    treasury: env.PAYOUT_TREASURY_ADDRESS?.trim() || null,
   };
 }
 
-const OPEN = ["requested", "sent"] as const;
+const OPEN = ["requested", "sending", "sent"] as const;
 
 async function openRequest(ctx: QueryCtx, userId: Id<"users">) {
   const recent = await ctx.db
@@ -225,7 +231,7 @@ const requestView = v.object({
   id: v.id("payoutRequests"),
   amountCents: v.number(),
   address: v.string(),
-  status: v.union(v.literal("requested"), v.literal("sent"), v.literal("paid"), v.literal("canceled")),
+  status: v.union(v.literal("requested"), v.literal("sending"), v.literal("sent"), v.literal("paid"), v.literal("canceled")),
   requestedAt: v.number(),
   txUrl: v.union(v.string(), v.null()),
   cancelReason: v.union(v.string(), v.null()),
@@ -307,6 +313,7 @@ export const setAddress = mutation({
   returns: v.object({ holdUntil: v.number() }),
   handler: async (ctx, args) => {
     const user = await requireMember(ctx);
+    if (!user.email) throw new ConvexError({ code: "NO_EMAIL", message: "Add an email to your account first, so we can tell you about payouts." });
     const chain = payoutChain();
     const check = checkPayoutAddress(args.address, [...chain.forbidden, user.walletAddress]);
     if (!check.ok) throw new ConvexError({ code: "INVALID_ADDRESS", message: check.message });
@@ -381,7 +388,9 @@ export const cancelMine = mutation({
     const user = await requireMember(ctx);
     const request = await ctx.db.get("payoutRequests", args.requestId);
     if (!request || request.userId !== user._id) throw new ConvexError({ code: "NOT_FOUND", message: "That withdrawal isn't yours." });
-    if (request.status !== "requested") throw new ConvexError({ code: "NOT_OPEN", message: "That withdrawal has already been sent, so it can't be canceled here. Write to hey@cultremix.com." });
+    if (request.status !== "requested" || request.txHash || request.sentAt) {
+      throw new ConvexError({ code: "NOT_OPEN", message: "We've started sending that withdrawal, so it can't be canceled here. Write to hey@cultremix.com." });
+    }
     await release(ctx, request);
     await ctx.db.patch("payoutRequests", request._id, { status: "canceled", cancelReason: "You canceled it.", decidedAt: Date.now(), decidedBy: user._id });
     return null;
@@ -397,16 +406,27 @@ const adminRequest = v.object({
   amountCents: v.number(),
   usdc: v.string(),
   address: v.string(),
-  status: v.union(v.literal("requested"), v.literal("sent")),
+  status: v.union(v.literal("requested"), v.literal("sending"), v.literal("sent")),
   txHash: v.union(v.string(), v.null()),
   checkError: v.union(v.string(), v.null()),
+  // Of its locked earnings, how much is on orders with a payment dispute opened since: it can't be
+  // started until that's settled (or it's canceled and asked for again without them).
+  disputedCents: v.number(),
   requestedAt: v.number(),
 });
+
+async function disputedIn(ctx: QueryCtx, requestId: Id<"payoutRequests">) {
+  const rows = await ctx.db.query("earnings").withIndex("by_payoutRequest", (q) => q.eq("payoutRequestId", requestId)).take(5000);
+  const disputed = openDisputeCheck(ctx);
+  let cents = 0;
+  for (const row of rows) if (await disputed(row.orderId)) cents += row.amountCents;
+  return cents;
+}
 
 // Open withdrawals, oldest first, and what sending them all takes.
 export const openRequests = query({
   args: {},
-  returns: v.object({ network: v.string(), usdcContract: v.string(), totalCents: v.number(), requests: v.array(adminRequest) }),
+  returns: v.object({ network: v.string(), usdcContract: v.string(), treasury: v.union(v.string(), v.null()), totalCents: v.number(), requests: v.array(adminRequest) }),
   handler: async (ctx) => {
     await requireOwner(ctx);
     const chain = payoutChain();
@@ -421,9 +441,10 @@ export const openRequests = query({
           amountCents: row.amountCents,
           usdc: usdcText(row.amountCents),
           address: row.address,
-          status: row.status as "requested" | "sent",
+          status: row.status as "requested" | "sending" | "sent",
           txHash: row.txHash ?? null,
           checkError: row.checkError ?? null,
+          disputedCents: await disputedIn(ctx, row._id),
           requestedAt: row.requestedAt,
         });
       }
@@ -432,13 +453,33 @@ export const openRequests = query({
     return {
       network: chain.network.testnet ? "Monad Testnet" : "Monad mainnet",
       usdcContract: chain.usdc,
-      totalCents: requests.filter((r) => r.status === "requested").reduce((sum, r) => sum + r.amountCents, 0),
+      treasury: chain.treasury,
+      totalCents: requests.filter((r) => r.status !== "sent").reduce((sum, r) => sum + r.amountCents, 0),
       requests,
     };
   },
 });
 
-// The owner sent a request's USDC: record the hash, and CultRemix checks it on Monad.
+// Before sending anything, the owner starts a withdrawal: from then on the creator can't cancel it,
+// so money can't be sent to a withdrawal that's gone. Refused while any of its earnings is on an
+// order with an open payment dispute.
+export const startSending = mutation({
+  args: { requestId: v.id("payoutRequests") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = await requireOwner(ctx);
+    const request = await ctx.db.get("payoutRequests", args.requestId);
+    if (!request || request.status !== "requested") throw new ConvexError({ code: "NOT_OPEN", message: "That withdrawal isn't waiting to be started." });
+    const disputed = await disputedIn(ctx, request._id);
+    if (disputed !== 0) {
+      throw new ConvexError({ code: "DISPUTED", message: `${usdcText(disputed)} USDC of it is from an order with an open payment dispute. Wait for it to settle, or cancel this one so they can ask again without it.` });
+    }
+    await ctx.db.patch("payoutRequests", request._id, { status: "sending", decidedBy: owner._id });
+    return null;
+  },
+});
+
+// The owner sent a started withdrawal's USDC: record the hash, and CultRemix checks it on Monad.
 export const recordSent = mutation({
   args: { requestId: v.id("payoutRequests"), txHash: v.string() },
   returns: v.null(),
@@ -447,23 +488,27 @@ export const recordSent = mutation({
     const txHash = args.txHash.trim().toLowerCase();
     if (!/^0x[0-9a-f]{64}$/u.test(txHash)) throw new ConvexError({ code: "INVALID_INPUT", message: "Paste the transaction hash: 0x and 64 letters and numbers." });
     const request = await ctx.db.get("payoutRequests", args.requestId);
-    if (!request || request.status !== "requested") throw new ConvexError({ code: "NOT_OPEN", message: "That withdrawal isn't waiting to be sent." });
+    if (!request || request.status !== "sending") throw new ConvexError({ code: "NOT_STARTED", message: "Start sending that withdrawal first." });
     await ctx.db.patch("payoutRequests", request._id, { status: "sent", txHash, sentAt: Date.now(), decidedBy: owner._id, checkError: undefined, checks: 0 });
     await ctx.scheduler.runAfter(0, internal.payouts.check, { requestId: request._id });
     return null;
   },
 });
 
-// The owner calls off a request (it won't be sent, or the transfer couldn't be found): its earnings
-// are payable again, and the member hears why.
+// The owner calls off a withdrawal: its earnings are payable again, and the member hears why. Not
+// while a transaction is being checked; and once a transaction hash was recorded for it, only with
+// notPaid (the owner is sure that transaction didn't pay them). The hash stays on the record.
 export const cancelRequest = mutation({
-  args: { requestId: v.id("payoutRequests"), reason: v.string() },
+  args: { requestId: v.id("payoutRequests"), reason: v.string(), notPaid: v.optional(v.boolean()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwner(ctx);
     const request = await ctx.db.get("payoutRequests", args.requestId);
-    if (!request || (request.status !== "requested" && request.status !== "sent")) {
-      throw new ConvexError({ code: "NOT_OPEN", message: "That withdrawal isn't open." });
+    if (!request || (request.status !== "requested" && request.status !== "sending")) {
+      throw new ConvexError({ code: "NOT_OPEN", message: request?.status === "sent" ? "Its transaction is being checked. Wait for the check to finish." : "That withdrawal isn't open." });
+    }
+    if (request.txHash && !args.notPaid) {
+      throw new ConvexError({ code: "CONFIRM", message: "A transaction was recorded for this one. Cancel only if you're sure it didn't pay them." });
     }
     const reason = args.reason.trim().slice(0, 300) || "We couldn't send it this time.";
     await release(ctx, request);
@@ -516,6 +561,15 @@ export const accounts = query({
 const MAX_CHECKS = 10;
 const CHECK_EVERY_MS = 30_000;
 
+// A transfer log already used: by another paid withdrawal in the same transaction, or a hash an
+// earlier payout recorded by hand.
+async function logTaken(ctx: QueryCtx, request: Doc<"payoutRequests">, txHash: string, logIndex: number) {
+  const others = await ctx.db.query("payoutRequests").withIndex("by_txHash", (q) => q.eq("txHash", txHash)).take(200);
+  if (others.some((row) => row._id !== request._id && row.status === "paid" && row.logIndex === logIndex)) return true;
+  const recorded = await ctx.db.query("payouts").withIndex("by_reference", (q) => q.eq("reference", txHash)).take(50);
+  return recorded.some((payout) => payout._id !== request.payoutId && payout.method === "usdc" && !others.some((row) => row.payoutId === payout._id));
+}
+
 export const checkJob = internalQuery({
   args: { requestId: v.id("payoutRequests") },
   returns: v.union(
@@ -532,9 +586,10 @@ export const checkJob = internalQuery({
   },
 });
 
-// Reads the transaction's receipt and looks for the request's USDC transfer. A transaction not on
-// Monad yet is checked again every 30 seconds, ten times; anything else that doesn't match sends
-// the request back to waiting, with the reason, for the owner.
+// Reads the transaction's receipt and looks for the request's USDC transfer (from the treasury,
+// when PAYOUT_TREASURY_ADDRESS is set). A transaction not on Monad yet, or Monad not answering, is
+// checked again every 30 seconds, ten times; anything else that doesn't match goes back to the owner
+// (status sending) with the reason. The creator can't cancel it then.
 export const check = internalAction({
   args: { requestId: v.id("payoutRequests") },
   returns: v.null(),
@@ -544,17 +599,29 @@ export const check = internalAction({
     const chain = payoutChain();
     const usdc = USDC_BY_CHAIN[job.chainId];
     let receipt = null;
+    let unreachable: string | null = null;
     try {
-      receipt = await chainDeps().rpc(chain.rpcUrl).getTransactionReceipt(job.txHash as Hex);
+      const rpc = chainDeps().rpc(chain.rpcUrl);
+      const chainId = await rpc.getChainId();
+      if (chainId !== job.chainId) {
+        await ctx.runMutation(internal.payouts.checked, { requestId: args.requestId, error: `MONAD_RPC_URL answers for chain ${chainId}, not ${job.chainId}.` });
+        return null;
+      }
+      receipt = await rpc.getTransactionReceipt(job.txHash as Hex);
     } catch (error) {
-      console.error("payouts.check", error instanceof Error ? error.message : error);
+      unreachable = error instanceof Error ? error.message : String(error);
+      console.error("payouts.check", unreachable);
     }
-    if (!receipt && job.checks + 1 < MAX_CHECKS) {
+    if ((!receipt || unreachable) && job.checks + 1 < MAX_CHECKS) {
       await ctx.runMutation(internal.payouts.checked, { requestId: args.requestId, retry: true });
       return null;
     }
+    if (unreachable) {
+      await ctx.runMutation(internal.payouts.checked, { requestId: args.requestId, error: "Monad didn't answer, so the transfer couldn't be checked. Check it again in a few minutes." });
+      return null;
+    }
     const match = usdc
-      ? matchTransfer({ receipt, usdc, to: job.address as Address, cents: job.amountCents, claimed: job.claimed })
+      ? matchTransfer({ receipt, usdc, to: job.address as Address, from: (chain.treasury ?? undefined) as Address | undefined, cents: job.amountCents, claimed: job.claimed })
       : { ok: false as const, message: "Payouts don't run on this network." };
     await ctx.runMutation(internal.payouts.checked, match.ok ? { requestId: args.requestId, logIndex: match.logIndex } : { requestId: args.requestId, error: match.message });
     return null;
@@ -566,18 +633,22 @@ export const checked = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const request = await ctx.db.get("payoutRequests", args.requestId);
-    if (!request || request.status !== "sent") return null;
+    if (!request || request.status !== "sent" || !request.txHash) return null;
     const checks = (request.checks ?? 0) + 1;
     if (args.retry) {
       await ctx.db.patch("payoutRequests", request._id, { checks });
       await ctx.scheduler.runAfter(CHECK_EVERY_MS, internal.payouts.check, { requestId: request._id });
       return null;
     }
-    if (args.error !== undefined || args.logIndex === undefined) {
-      // Back to waiting: the owner fixes the hash or cancels. The rows stay locked.
-      await ctx.db.patch("payoutRequests", request._id, { status: "requested", checks, checkError: args.error ?? "The transfer wasn't found." });
+    // Checked again here, in the same transaction as marking it paid, so two checks of one
+    // transaction can't both take the same transfer.
+    const taken = args.logIndex !== undefined && (await logTaken(ctx, request, request.txHash, args.logIndex));
+    const error = taken ? "That transfer already paid another withdrawal or a recorded payout." : args.error;
+    if (error !== undefined || args.logIndex === undefined) {
+      // Back to the owner: fix the hash, or cancel if it really didn't pay them. Rows stay locked.
+      await ctx.db.patch("payoutRequests", request._id, { status: "sending", checks, checkError: error ?? "The transfer wasn't found." });
       for (const person of (await staff(ctx)).owners) {
-        await notifyOpsAlert(ctx, { recipientId: person._id, message: `A payout's transaction didn't check out: ${args.error ?? "the transfer wasn't found"}. See Admin, Payouts.` });
+        await notifyOpsAlert(ctx, { recipientId: person._id, message: `A payout's transaction didn't check out: ${error ?? "the transfer wasn't found"}. See Admin, Payouts.` });
       }
       return null;
     }

@@ -10,7 +10,7 @@ function dateTime(ms: number) {
   return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-const STATUS = { requested: "Waiting to be sent", sent: "Sent, confirming on Monad", paid: "Paid", canceled: "Canceled" } as const;
+const STATUS = { requested: "Waiting to be sent", sending: "Being sent", sent: "Sent, confirming on Monad", paid: "Paid", canceled: "Canceled" } as const;
 
 // /me/earnings, How you get paid (convex/payouts.ts): a USDC address on Monad the creator owns,
 // and Withdraw once their available balance reaches the minimum.

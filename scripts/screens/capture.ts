@@ -351,7 +351,7 @@ try {
   screen(account, "notifications", "Notifications", "The bell: follows, hearts, remixes, Backs, and orders.", () => {
     go("/notifications");
   });
-  screen(account, "earnings", "Earnings", "What you've earned from sales of your designs and their remixes, and past payouts.", () => {
+  screen(account, "earnings", "Earnings", "What you've earned from sales of your designs and their remixes, How you get paid (a USDC address on Monad and Withdraw), and past withdrawals.", () => {
     go("/me/earnings");
   });
   screen(account, "settings", "Settings", "Username, bio, and email preferences.", () => {
@@ -369,7 +369,7 @@ try {
     ["/admin/products", "admin-products", "Products", "The garments on offer, with prices, print areas, placements, and colors."],
     ["/admin/sale", "admin-sale", "For sale", "Approving designs for sale, which makes print files and Shopify products; Printful's connection."],
     ["/admin/orders", "admin-orders", "Orders", "The latest orders and where each one is."],
-    ["/admin/payouts", "admin-payouts", "Payouts", "Creators' payable balances and recorded payouts."],
+    ["/admin/payouts", "admin-payouts", "Payouts", "Withdrawals to send (paste the transaction hash and CultRemix checks it on Monad), payout addresses and tax forms, and every creator's balance."],
     ["/admin/members", "admin-members", "Members", "Members, roles, and creator access."],
     ["/admin/metrics", "admin-metrics", "Metrics", "Sign-ups, batches, publishing, and sales over time."],
     ["/admin/waitlist", "admin-waitlist", "Waitlist", "Early-access emails, and the one email they get when buying opens."],

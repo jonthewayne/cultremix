@@ -44,7 +44,7 @@ function EarningsPage() {
       <main className="max-w-4xl px-4 pb-24 md:px-10">
         <h1 className="pt-6 text-[16vw] font-black leading-[0.8] tracking-[-0.06em] md:pt-10 md:text-[8vw]">Earnings</h1>
         <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-          Every time someone buys something with your design on it, a share comes to you, and so does 5% of anything your link sells. It can be paid out 30 days after the order ships, once returns have had time to come in.
+          Every time someone buys something with your design on it, a share of what's left after its costs comes to you, and so does 5% of what's left of anything your link sells. It can be withdrawn 30 days after the order ships, once returns have had time to come in.
         </p>
 
         {viewer?.username && (
@@ -54,7 +54,7 @@ function EarningsPage() {
               {SITE_URL.replace(/^https?:\/\//u, "")}/?ref={viewer.username.toLowerCase()}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Share any design and the link carries your name. When it brings a buyer, you get 5% of what they spend on designs, whoever made them. The first link a buyer arrives with counts for 30 days.
+              Share any design and the link carries your name. When it brings a buyer, you get 5% of what's left of their purchase after costs, whoever made the designs. The first link a buyer arrives with counts for 30 days.
             </p>
           </section>
         )}

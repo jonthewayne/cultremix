@@ -141,6 +141,11 @@ function CreatorRow({ creator, minimumCents }: { creator: Creator; minimumCents:
         <span>
           Available <span className={cn("font-bold", creator.availableCents > 0 && "text-emerald-600 dark:text-emerald-400")}>{formatCents(creator.availableCents)}</span>
         </span>
+        {creator.requestedCents !== 0 && (
+          <span>
+            In a withdrawal <span className="font-bold">{formatCents(creator.requestedCents)}</span>
+          </span>
+        )}
         {creator.disputedCents !== 0 && (
           <span>
             Held for a dispute <span className="font-bold">{formatCents(creator.disputedCents)}</span>
@@ -206,7 +211,7 @@ function Withdrawals() {
   return (
     <AdminSection
       title="Withdrawals"
-      description={`Send each one as USDC on ${data.network} from the treasury, then paste the transaction hash. One transaction can pay several creators. CultRemix checks the transfer (the right token, amount, and address) before marking it paid and telling the creator.`}
+      description={`For each one: Start sending (the creator can't cancel it after that), send it as USDC on ${data.network}${data.treasury ? ` from the treasury ${data.treasury}` : " from the treasury"}, then paste the transaction hash. One transaction can pay several creators. CultRemix checks the transfer (the right token, amount, address${data.treasury ? ", and sender" : ""}) before marking it paid and telling the creator.`}
     >
       {data.requests.length === 0 ? (
         <p className="text-sm text-muted-foreground">No withdrawals waiting.</p>
@@ -227,11 +232,14 @@ function Withdrawals() {
 }
 
 function WithdrawalRow({ request }: { request: Request }) {
+  const start = useMutation(api.payouts.startSending);
   const recordSent = useMutation(api.payouts.recordSent);
   const cancel = useMutation(api.payouts.cancelRequest);
   const [hash, setHash] = useState(request.txHash ?? "");
   const [reason, setReason] = useState("");
+  const [notPaid, setNotPaid] = useState(false);
   const [note, setNote] = useState("");
+  const id = request.id as Id<"payoutRequests">;
   const run = async (action: () => Promise<unknown>) => {
     setNote("");
     try {
@@ -248,29 +256,52 @@ function WithdrawalRow({ request }: { request: Request }) {
         <span className="text-sm text-muted-foreground">asked {new Date(request.requestedAt).toLocaleString()}</span>
       </p>
       <p className="break-all font-mono text-sm select-all">{request.address}</p>
-      {request.status === "sent" ? (
-        <p className="text-sm text-muted-foreground">Checking the transfer on Monad…</p>
-      ) : (
+      {request.disputedCents !== 0 && (
+        <p className="text-sm font-semibold text-destructive">
+          {formatCents(request.disputedCents)} of it is from an order with an open payment dispute. Wait for it to settle, or cancel so they can ask again without it.
+        </p>
+      )}
+      {request.status === "requested" && (
+        <button type="button" className={adminButton} disabled={request.disputedCents !== 0} onClick={() => void run(() => start({ requestId: id }))}>
+          Start sending
+        </button>
+      )}
+      {request.status === "requested" && <p className="text-xs text-muted-foreground">Start it before you send anything: then the creator can't cancel it.</p>}
+      {request.status === "sending" && (
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() => recordSent({ requestId: request.id as Id<"payoutRequests">, txHash: hash }));
+            void run(() => recordSent({ requestId: id, txHash: hash }));
           }}
         >
           <input value={hash} onChange={(e) => setHash(e.target.value)} placeholder="Transaction hash, 0x…" aria-label="Transaction hash" className={cn(adminInput, "min-w-0 flex-1 font-mono")} />
           <button type="submit" disabled={!hash.trim()} className={adminButton}>
-            Sent
+            {request.txHash ? "Check again" : "Sent"}
           </button>
         </form>
       )}
+      {request.status === "sent" && <p className="text-sm text-muted-foreground">Checking the transfer on Monad…</p>}
       {request.checkError && <p className="text-sm font-semibold text-destructive">Last check: {request.checkError}</p>}
-      <div className="flex flex-wrap gap-2">
-        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why cancel (they'll see it)" aria-label="Why cancel" className={adminInput} />
-        <button type="button" className={adminQuietButton} onClick={() => void run(() => cancel({ requestId: request.id as Id<"payoutRequests">, reason }))}>
-          Cancel
-        </button>
-      </div>
+      {request.status !== "sent" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why cancel (they'll see it)" aria-label="Why cancel" className={adminInput} />
+          {request.txHash && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={notPaid} onChange={(e) => setNotPaid(e.target.checked)} />
+              I'm sure that transaction didn't pay them
+            </label>
+          )}
+          <button
+            type="button"
+            className={adminQuietButton}
+            disabled={Boolean(request.txHash) && !notPaid}
+            onClick={() => void run(() => cancel({ requestId: id, reason, ...(request.txHash ? { notPaid } : {}) }))}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       {note && <p className="text-sm font-semibold text-destructive">{note}</p>}
     </li>
   );
