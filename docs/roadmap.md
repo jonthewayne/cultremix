@@ -12,7 +12,7 @@ Updated November 11, 2026. Jon lifted the judging freeze today. CultRemix works 
 ## Next
 
 5. **Weekly remix drop.** Feature one design each week and invite remixes; highlight the best ones and credit their makers. Uses features that already exist (Featured, Latest, remixing, notifications) and turns remixing into a habit.
-6. **Creator payouts.** Creators enter a wallet address (USDC on Monad) and press Withdraw; Jon approves and sends. The ledger, holds, and minimum are built. See [creator payouts](plans/2026-10-13-feat-creator-payouts.md). Needed once remixes start selling.
+6. **Creator payouts.** Built and live November 22: creators add a USDC address on Monad (48-hour hold) and press Withdraw; Jon starts, sends from the treasury, and pastes the hash, and CultRemix confirms the transfer on Monad before marking it paid. Before the first real payout: set `PAYOUT_TREASURY_ADDRESS`, collect tax forms, and the lawyer and accountant review. Bank and card payouts wait for a provider choice. See [creator payouts](plans/2026-10-13-feat-creator-payouts.md).
 7. **Live remix sessions.** A live page where viewers watch the studio, chat, suggest phrases, and vote, with "Words by @viewer" on published shirts. See [live sessions](plans/2026-10-13-feat-live-sessions.md). Build it once the weekly drop shows what people enjoy.
 8. **One brand pilot.** One artist, band, or small brand on a deal set in Admin, Brands, promoting their family of designs.
 
