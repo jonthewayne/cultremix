@@ -15,8 +15,9 @@ Printful's catalog, checked November 30, 2026:
 | | Inside label | 2.5 × 0.94 in | Could carry the CR number and "remix this at cultremix.com" |
 | | Chest or wrist embroidery | 4 × 4 in, 2 × 3 in | Thread, limited colors; needs its own simplified file. Later, if ever |
 | Bella+Canvas 3001 tee (today) | Front, back | 12 × 16 in | Already live |
-| **AS Colour 1001 tote** | Front, back | 10 × 10 in | $17.50 at Printful; black, camel, cream |
-| Econscious EC8000 tote | Front, back | 10 × 10 in | $14.75–15.87; black, oyster, dolphin, pacific |
+| **Westford Mill W101 tote** | Front, back | 10 × 10 in | $10.18 at Printful, 15 colors, DTF film print |
+| Econscious EC8000 tote | Front, back | 10 × 10 in | $15.87; black, oyster, dolphin, pacific |
+| AS Colour 1001 tote | Front, back | 10 × 10 in | Ships to Australia and New Zealand only, so it's out |
 | Fine Art Matte Paper poster | Whole sheet | 5 × 7 to 24 × 36 in | Giclée on 285 g/m² archival paper |
 | Canvas, framed canvas | Whole surface | 6 × 6 to 40 × 60 in | Pine frame, ready to hang |
 
@@ -56,14 +57,54 @@ So wall art is opt-in, per design, with its own preview and a size limit set by 
 1. **Hoodie, front and back, on every design for sale.** Add the M2580 in Admin, Products; add "also on hoodies" for designs already selling; carry placement with the width-share rule; check each print file. This gets Sadal his hoodie.
 2. **Printful mockups per product** in publishing and the buy box (the products plan's step 5), with tick and Adjust per product.
 3. **Chest mark plus back print** for hoodies (turn on the existing switch, show it in publishing).
-4. **Tote** (AS Colour 1001), centered, auto-offered with the same rule.
+4. **Tote** (Westford Mill W101), centered, auto-offered with the same rule.
 5. **Sleeve line and inside label**, after a sample order.
 6. **Wall art**, opt-in, after the upscale path is checked at poster sizes.
 
 ## Decisions for Jon
 
 - New designs on every product by default, creator unticks any they don't want? (Recommended: yes.)
-- Tote: AS Colour 1001 (sturdier, $17.50) or Econscious EC8000 ($15)? Price around $28?
+- Tote: Westford Mill W101 ($10.18, 15 colors) at $22, or Econscious EC8000 ($15.87, organic) at $26?
+
+## What extra print areas cost
+
+Printful's order estimate, November 30, 2026 (US address, one item). Printful's catalog lists $6.75 per area; the estimate charges less, and the estimate is what an order costs.
+
+| | Printful adds | Suggested add-on for buyers |
+| --- | --- | --- |
+| One print, front or back | nothing | nothing |
+| Second large print (front plus back) on a tee, long sleeve, hoodie, crewneck, or tote | $5.95 | +$8 |
+| Chest mark on the front with a back print | $5.95 | +$8 |
+| Sleeve on a short-sleeve tee | $2.49 | +$4 |
+| Sleeve on a hoodie, crewneck, or long sleeve | $5.95 | +$8 |
+
+Two fixes follow. Today a product's "back print adds" price is charged for any back print, though a back print alone costs nothing extra. And publishing says a chest mark "doesn't change the price," though it's a second area. Price should follow the number of print areas: the base price covers one, and each extra area adds its own amount, set per product in Admin, Products.
+
+## Product list and prices
+
+Printful cost (size M, and 2XL where it differs) plus Printful's US shipping for one item, November 30, 2026. Suggested prices assume the store's flat $5.95 shipping and about 3% card fees; "left to share" is what remains before the creator, brand, affiliate, and CultRemix shares. Pictures and links for every product are on the comparison page at https://mighteous.tailb6e2ea.ts.net:3021/products/all.html (tailnet only; `.tmp/screens/products/all.html`).
+
+| Product | Printful | Shipping | Suggested price | Left to share |
+| --- | --- | --- | --- | --- |
+| **Bella+Canvas 3001 tee** (live) | $11.92 / $13.92 | $5.35 | $24 / $26 | $11.51 |
+| Comfort Colors 1717 heavyweight tee | $15.60 / $17.60 | $5.35 | $32 / $34 | $15.60 |
+| Bella+Canvas 3501 long sleeve | $18.66 / $20.66 | $5.35 | $32 / $34 | $12.54 |
+| **Cotton Heritage M2580 hoodie** | $27.84 / $29.84 | $9.19 | $54 / $58 | $20.88 |
+| Lane Seven LS14001 hoodie | $23.72 / $25.72 | $9.19 | $49 / $53 | $20.15 |
+| Gildan 18500 hoodie | $22.63 / $24.63 | $9.19 | $46 / $50 | $18.32 |
+| Cotton Heritage M2480 crewneck | $24.53 / $26.53 | $9.19 | $46 / $50 | $16.42 |
+| Gildan 18000 crewneck | $19.17 / $21.17 | $9.19 | $40 / $44 | $15.96 |
+| **Westford Mill W101 tote** | $10.18 | $5.09 | $22 | $11.57 |
+| Econscious EC8000 tote | $15.87 | $5.09 | $26 | $9.76 |
+| **Enhanced matte poster, 18 × 24** | $13.15 | $5.39 | $35 | $20.92 |
+| Fine art giclée poster, 18 × 24 | $19.52 | about $6 | $45 | about $24 |
+| Framed poster, 18 × 24 | $46.30 | $14.89 | $89 | $30.71 |
+| Canvas, 18 × 24 | $33.66 | $10.79 | $79 | $37.74 |
+| Kiss-cut sticker, 4 × 4 | $2.54 | $4.89 | $5 | $2.90 |
+| White mug, 11 oz | $6.07 | $7.09 | $18 | $9.80 |
+| Greeting card, 5 × 7 | $2.95 | $4.89 | $8 | $5.41 |
+
+Recommended start: the 3001 tee, the M2580 hoodie, the W101 tote, and the enhanced matte poster, with stickers as a cheap add-on. The fine-art poster is only orderable through Printful's newer API, so it needs extra order code. Other Printful products worth knowing about: phone cases, dad hats (embroidery, so designs need a thread version), beanies, mugs, greeting cards, blankets, puzzles, and canvas shoes.
 - Sleeve and inside-label printing: try on a sample hoodie first?
 
 ## Business note: fine-art portraits
@@ -94,4 +135,3 @@ Every purchase includes a digital Christmas card.
 - Large prints depend on the upscale being reliably good.
 
 It could work as a separate product or brand on the same studio and print pipeline: a "portrait in a style" flow using the Style Of library, sold as wall art and cards. Revisit once wall art (step 6 above) exists.
-
