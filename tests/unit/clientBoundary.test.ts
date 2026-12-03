@@ -89,6 +89,10 @@ describe("browser code boundary", () => {
       "src/lib/designPixels.ts",
       "src/components/studio/StudioInputs.tsx",
       "src/routes/studio.tsx",
+      "src/components/studio/Viewer.tsx",
+      "src/components/studio/BackgroundSwatches.tsx",
+      "src/components/publish/ColorBoard.tsx",
+      "src/components/publish/ColorEditor.tsx",
     ]).toContain(reached.get("convex/lib/garments.ts"));
     expect(reached.has("convex/_generated/api.js")).toBe(true);
   });

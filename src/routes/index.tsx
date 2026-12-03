@@ -6,6 +6,7 @@ import type { FeedItem } from "~/components/social/WorkGrid";
 import type { PagedStatus } from "~/hooks/use-paged-query";
 import { Art } from "~/components/cr/Art";
 import { CrMark } from "~/components/cr/CrMark";
+import { FeatureToggle } from "~/components/cr/FeatureToggle";
 import { SiteFooter } from "~/components/cr/SiteFooter";
 import { SiteHeader } from "~/components/cr/SiteHeader";
 import { FeedSkeleton } from "~/components/cr/PageSkeletons";
@@ -256,6 +257,7 @@ function FeedRow({ item, index }: { item: FeedItem; index: number }) {
             )}
           </p>
           <div className="mt-3 flex items-center gap-2 md:justify-end">
+            <FeatureToggle workId={item.workId} featured={item.featured ?? false} label={item.title ?? `CR ${item.cr}`} />
             <HeartButton workId={item.workId} count={item.hearts} size="sm" />
             <FollowButton username={item.creator.username} size="sm" />
           </div>

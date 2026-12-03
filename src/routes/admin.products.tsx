@@ -231,6 +231,47 @@ function ProductCard({ product }: { product: Product }) {
 const dollars = (cents: number) => (cents / 100).toFixed(2).replace(/\.00$/u, "");
 const toCents = (text: string) => Math.round(Number(text) * 100);
 
+// Every way the product prints, with what buyers pay, Printful's cost, and what's left to share
+// after Printful, card fees, shipping, and the running allowance (convex/merch.ts saleOptions).
+function SaleOptions({ options }: { options: Product["options"] }) {
+  const cell = "px-2 py-1.5 text-right tabular-nums";
+  const left = (cents: number) => <span className={cents < 0 ? "font-bold text-destructive" : undefined}>{formatPrice(cents)}</span>;
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full min-w-[520px] border-collapse text-sm">
+        <thead>
+          <tr className="text-xs uppercase tracking-wider text-muted-foreground">
+            <th className="px-2 py-1.5 text-left">Prints on</th>
+            <th className={cell}>Price</th>
+            <th className={cell}>Printful</th>
+            <th className={cell}>Left to share</th>
+            <th className={cell}>2XL price</th>
+            <th className={cell}>Printful</th>
+            <th className={cell}>Left to share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {options.map((option) => (
+            <tr key={option.label} className="border-t border-border">
+              <td className="px-2 py-1.5 font-semibold">{option.label}</td>
+              <td className={cell}>{formatPrice(option.priceCents)}</td>
+              <td className={cell}>{formatPrice(option.costCents)}</td>
+              <td className={cell}>{left(option.leftCents)}</td>
+              <td className={cell}>{formatPrice(option.largePriceCents)}</td>
+              <td className={cell}>{formatPrice(option.largeCostCents)}</td>
+              <td className={cell}>{left(option.largeLeftCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Left to share is what remains after Printful, card fees, shipping beyond what buyers pay, and the running allowance, before the creator,
+        brand, affiliate, and CultRemix shares. Printful's costs are its catalog prices for the costliest size each price covers.
+      </p>
+    </div>
+  );
+}
+
 // How a product sells: the name buyers see, what it is, prices, what a back print adds, and its
 // print areas. Saving sets every field; "Use the defaults" clears them.
 function SaleSettings({ product }: { product: Product }) {
@@ -244,6 +285,7 @@ function SaleSettings({ product }: { product: Product }) {
     price: dollars(sale.priceCents),
     large: dollars(sale.largePriceCents),
     back: dollars(sale.backExtraCents),
+    mark: dollars(sale.markExtraCents),
     frontW: String(sale.front.widthIn),
     frontH: String(sale.front.heightIn),
     backW: String(sale.back?.widthIn ?? ""),
@@ -273,6 +315,7 @@ function SaleSettings({ product }: { product: Product }) {
               priceCents: toCents(form.price),
               largePriceCents: toCents(form.large),
               backExtraCents: toCents(form.back),
+              markExtraCents: toCents(form.mark),
               frontArea: { widthIn: Number(form.frontW), heightIn: Number(form.frontH) },
               ...(sale.back ? { backArea: { widthIn: Number(form.backW), heightIn: Number(form.backH) } } : {}),
             },
@@ -292,7 +335,7 @@ function SaleSettings({ product }: { product: Product }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm">
           <span className="font-bold">{sale.name}</span> · {GARMENT_KINDS[sale.kind].label} · {formatPrice(sale.priceCents)} (2XL {formatPrice(sale.largePriceCents)})
-          {sale.back ? ` · back print +${formatPrice(sale.backExtraCents)}` : " · front only"} · front {sale.front.widthIn} × {sale.front.heightIn} in
+          {sale.back ? ` · back print +${formatPrice(sale.backExtraCents)} · chest mark +${formatPrice(sale.markExtraCents)}` : " · front only"} · front {sale.front.widthIn} × {sale.front.heightIn} in
           {sale.back ? `, back ${sale.back.widthIn} × ${sale.back.heightIn} in` : ""}
         </p>
         <button
@@ -309,6 +352,17 @@ function SaleSettings({ product }: { product: Product }) {
       {catalogExtras.length > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">Printful charges extra for: {catalogExtras.join(", ")}.</p>
       )}
+      <p className="mt-1 text-xs">
+        <a
+          href={`https://www.printful.com/product/${product.productId}`}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold underline underline-offset-4"
+        >
+          See it on Printful ↗
+        </a>
+      </p>
+      {product.options.length > 0 && <SaleOptions options={product.options} />}
       {product.shortfall && <p className="mt-1 text-sm font-semibold text-destructive">{product.shortfall}</p>}
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {product.areasCheckedAt
@@ -370,7 +424,10 @@ function SaleSettings({ product }: { product: Product }) {
             Back print adds ($)
             <input value={form.back} onChange={set("back")} inputMode="decimal" disabled={!sale.back} className={cn(input, "mt-1")} />
           </label>
-          <span />
+          <label className="text-xs font-bold uppercase tracking-wider">
+            Chest mark adds ($)
+            <input value={form.mark} onChange={set("mark")} inputMode="decimal" disabled={!sale.back} className={cn(input, "mt-1")} />
+          </label>
           <label className="text-xs font-bold uppercase tracking-wider">
             Front width (in)
             <input value={form.frontW} onChange={set("frontW")} inputMode="decimal" className={cn(input, "mt-1")} />
@@ -407,4 +464,3 @@ function SaleSettings({ product }: { product: Product }) {
     </div>
   );
 }
-

@@ -108,7 +108,8 @@ export type ViewerAction =
   | "branch"
   | "publish"
   | "transparency"
-  | "compare";
+  | "compare"
+  | "background";
 
 const KEYS: Record<string, ViewerAction> = {
   arrowright: "next",
@@ -120,6 +121,7 @@ const KEYS: Record<string, ViewerAction> = {
   p: "publish",
   t: "transparency",
   c: "compare",
+  g: "background",
 };
 
 type KeyTarget = { tagName?: string; isContentEditable?: boolean } | null;

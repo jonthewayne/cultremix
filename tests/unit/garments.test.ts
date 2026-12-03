@@ -4,11 +4,14 @@ import {
   GARMENT_COLORS,
   defaultOfferedColors,
   nearestGarmentColor,
+  rankShirtColors,
+  suggestShirtColors,
   validateOfferedColors,
   visibilityOn,
 } from "../../convex/lib/garments";
 import { normalizeWaitlistEmail } from "../../convex/lib/earlyAccess";
 import { readDesignPixels } from "../../src/lib/designPixels";
+import { pickedKey, stepColor } from "../../src/components/studio/BackgroundSwatches";
 
 describe("offered colors", () => {
   it("accepts only shirt colors, at least one, keeping the lead first", () => {
@@ -93,6 +96,130 @@ describe("reading a design's pixels", () => {
     expect(edge).toHaveLength(4);
   });
 });
+
+
+// A palette like the Bella+Canvas 3001's, with neutrals and strong colors.
+const TEE = [
+  { key: "white", name: "White", hex: "#f7f7f5" },
+  { key: "natural", name: "Natural", hex: "#efe6d2" },
+  { key: "athletic-heather", name: "Athletic Heather", hex: "#b4b4b4" },
+  { key: "black", name: "Black", hex: "#141414" },
+  { key: "black-heather", name: "Black Heather", hex: "#202020" },
+  { key: "navy", name: "Navy", hex: "#1d2338" },
+  { key: "red", name: "Red", hex: "#c8102e" },
+  { key: "pink", name: "Pink", hex: "#f2a6c2" },
+  { key: "kelly", name: "Kelly", hex: "#16a05c" },
+  { key: "purple", name: "Team Purple", hex: "#4b2a7b" },
+  { key: "yellow", name: "Yellow", hex: "#ffd23f" },
+];
+type Rgb = [number, number, number];
+const fill = (parts: Array<[Rgb, number]>) => parts.flatMap(([rgb, count]) => Array.from({ length: count }, () => rgb));
+
+describe("shirt colors that suit a design", () => {
+  // Orange lettering with teal shadows: warm and cool inks.
+  const orangeTeal = { all: fill([[[240, 120, 30], 60], [[20, 150, 150], 40]]) };
+
+  it("calls unrelated strong colors clashes and keeps neutrals on top", () => {
+    const ranks = rankShirtColors(orangeTeal, "#f7f7f5", TEE);
+    const fit = new Map(ranks.map((rank) => [rank.key, rank.fit]));
+    expect(fit.get("pink")).toBe("clash");
+    expect(fit.get("black")).toBe("neutral");
+    expect(fit.get("kelly")).not.toBe("neutral");
+    const score = new Map(ranks.map((rank) => [rank.key, rank.score]));
+    expect(score.get("black")!).toBeGreaterThan(score.get("pink")!);
+    expect(score.get("natural")!).toBeGreaterThan(score.get("purple")!);
+  });
+
+  it("suggests suiting colors without near-duplicates", () => {
+    const keys = suggestShirtColors(orangeTeal, "#f7f7f5", TEE);
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+    expect(keys.length).toBeLessThanOrEqual(DEFAULT_COLOR_COUNT);
+    expect(keys).not.toContain("pink");
+    expect(keys.includes("black") && keys.includes("black-heather")).toBe(false);
+  });
+
+  it("never suggests a color the design disappears on", () => {
+    const blackArt = { all: fill([[[15, 15, 15], 100]]) };
+    const keys = suggestShirtColors(blackArt, "#141414", TEE);
+    expect(keys).not.toContain("black");
+    expect(keys).not.toContain("black-heather");
+    expect(keys[0]).toBeDefined();
+  });
+
+  it("puts a red-and-white banner on dark neutrals ahead of loud colors", () => {
+    // A red peaked banner with white lettering, made for a black hat.
+    const banner = { all: fill([[[200, 30, 40], 60], [[250, 250, 250], 40]]) };
+    const keys = suggestShirtColors(banner, "#141414", TEE);
+    expect(keys[0]).toBe("black");
+    expect(keys).not.toContain("pink");
+    expect(keys).not.toContain("yellow");
+  });
+});
+
+
+describe("suggestions in hard cases", () => {
+  const red = { all: fill([[[200, 30, 40], 100]]) };
+
+  it("suggests nothing rather than a color the design disappears on", () => {
+    expect(suggestShirtColors(red, "#c8102e", [{ key: "red", name: "Red", hex: "#c8102e" }])).toEqual([]);
+  });
+
+  it("doesn't throw on a palette it can't read", () => {
+    expect(suggestShirtColors(red, "#ffffff", [{ key: "odd", name: "Odd", hex: "not-a-color" }])).toEqual([]);
+  });
+
+  it("leaves out clashing and faint colors instead of padding to two", () => {
+    const strong = TEE.filter((color) => ["kelly", "purple", "yellow", "red"].includes(color.key));
+    const keys = suggestShirtColors(red, "#ffffff", strong);
+    expect(keys).not.toContain("kelly");
+    expect(keys).not.toContain("purple");
+    expect(keys).not.toContain("red");
+  });
+
+  it("treats gradient art as busy, so loud shirts don't win", () => {
+    // Forty different hues, none with a 5% share.
+    const gradient = { all: Array.from({ length: 400 }, (_, i): Rgb => {
+      const h = (i % 40) * 9;
+      return [Math.round(128 + 120 * Math.cos((h * Math.PI) / 180)), Math.round(128 + 120 * Math.cos(((h - 120) * Math.PI) / 180)), Math.round(128 + 120 * Math.cos(((h + 120) * Math.PI) / 180))];
+    }) };
+    const ranks = rankShirtColors(gradient, "#ffffff", TEE);
+    const fit = new Map(ranks.map((rank) => [rank.key, rank.fit]));
+    expect(fit.get("yellow")).toBe("clash");
+    const keys = suggestShirtColors(gradient, "#ffffff", TEE);
+    expect(keys).not.toContain("yellow");
+    expect(keys).not.toContain("pink");
+  });
+
+  it("keeps a place for a color that echoes the design", () => {
+    // Deep red art with white: maroon echoes it.
+    const art = { all: fill([[[150, 25, 35], 70], [[250, 250, 250], 30]]) };
+    const palette = [...TEE, { key: "maroon", name: "Maroon", hex: "#5b1a24" }];
+    expect(suggestShirtColors(art, "#141414", palette)).toContain("maroon");
+  });
+});
+
+
+describe("a design made on a color the palette lacks", () => {
+  it("doesn't lead with the palette's nearest color when it's far off", () => {
+    // Black-and-white art made on hot pink: red is the nearest tee color, but not a match.
+    const art = { all: fill([[[15, 15, 15], 60], [[250, 250, 250], 40]]) };
+    expect(suggestShirtColors(art, "#ff2fa0", TEE)[0]).not.toBe("red");
+  });
+});
+
+
+describe("stepping through background colors", () => {
+  it("moves to the next shirt color and wraps around", () => {
+    const palette = TEE.slice(0, 3);
+    expect(pickedKey(palette, "#f7f7f5")).toBe("white");
+    expect(pickedKey(palette, "#123456")).toBeNull();
+    expect(stepColor(palette, "#f7f7f5", 1)).toBe(palette[1].hex);
+    expect(stepColor(palette, palette[2].hex, 1)).toBe(palette[0].hex);
+    expect(stepColor(palette, "#123456", 1)).toBe(palette[0].hex);
+    expect(stepColor(palette, "#f7f7f5", -1)).toBe(palette[2].hex);
+  });
+});
+
 
 describe("early-access emails", () => {
   it("normalizes and validates", () => {

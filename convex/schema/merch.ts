@@ -61,6 +61,8 @@ export const merchTables = {
     priceCents: v.optional(v.number()),
     largePriceCents: v.optional(v.number()),
     backExtraCents: v.optional(v.number()),
+    // What a chest mark with a back print adds (a second print area at Printful).
+    markExtraCents: v.optional(v.number()),
     // Its print areas in inches. Absent: its kind's (shared/config/print-products.ts).
     frontArea: v.optional(printAreaValidator),
     backArea: v.optional(printAreaValidator),

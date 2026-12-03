@@ -57,6 +57,9 @@ export const feedItem = v.object({
   // A Back this item is about: in Following, a followed member's; on a profile, the member's own.
   // ordinal is their place among the work's backers.
   backedBy: v.optional(v.object({ username: v.string(), ordinal: v.number() })),
+  // On the homepage's Featured feed. Public anyway (the Featured feed lists them); admins use it to
+  // feature designs straight from Latest.
+  featured: v.optional(v.boolean()),
 });
 
 export const feedPage = paginationResultValidator(feedItem);
@@ -103,6 +106,7 @@ export async function toFeedItem(ctx: QueryCtx, work: Doc<"works">, urls: Urls =
     parentCr: parent ? formatCr(parent.crFamily, parent.crExpression) : undefined,
     publishedAt: work.publishedAt ?? work._creationTime,
     hearts: await workHeartCount(ctx, work._id),
+    featured: work.featuredAt !== undefined,
   };
 }
 

@@ -9,8 +9,10 @@ import {
   MAX_OFFERED_COLORS,
   defaultOfferedColors,
   garmentColor,
+  suggestShirtColors,
   visibilityOn,
 } from "../../../convex/lib/garments";
+import { ColorBoard } from "./ColorBoard";
 import { ChestMarkPreview, GarmentPreview, useImageAspect } from "./GarmentPreview";
 import { PrintChoices, areaOn, placementOn } from "./PrintChoices";
 import type { Palette, Visibility } from "../../../convex/lib/garments";
@@ -93,9 +95,12 @@ export function PublishDialog({
   // until the member picks for themselves.
   const [picked, setPicked] = useState<Array<string> | null>(null);
   const suggested = useMemo(() => {
-    const hidden = new Set([...visibility].filter(([, seen]) => seen === "disappears").map(([key]) => key));
-    return defaultOfferedColors(tile.backgroundColor, hidden, palette);
-  }, [tile.backgroundColor, visibility, palette]);
+    // The best fits for this design (convex/lib/garments.ts suggestShirtColors): readable, and
+    // neutral or in tune with its own inks. Until its pixels load, the background's shade and the
+    // defaults.
+    if (pixels && pixels.all.length > 0) return suggestShirtColors(pixels, tile.backgroundColor, palette);
+    return defaultOfferedColors(tile.backgroundColor, new Set(), palette);
+  }, [tile.backgroundColor, pixels, palette]);
   const selected = picked ?? suggested;
   const lead = selected[0];
   const [focus, setFocus] = useState<string | null>(null);
@@ -511,43 +516,21 @@ export function PublishDialog({
                 {paletteData?.product ? ` · ${paletteData.product.brand ?? ""} ${paletteData.product.model ?? ""}`.trimEnd() : ""}
               </span>
             </legend>
-            <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
-              {palette.map((color) => {
-                const on = selected.includes(color.key);
-                const seen = visibility.get(color.key);
-                return (
-                  <button
-                    key={color.key}
-                    type="button"
-                    onClick={() => toggle(color.key)}
-                    onMouseEnter={() => setFocus(color.key)}
-                    aria-pressed={on}
-                    aria-label={`${color.name}${on ? ", picked" : ""}${lead === color.key ? ", the lead color" : ""}${seen === "disappears" ? ", the design gets lost" : seen === "faint" ? ", the design looks faint" : ""}`}
-                    className={cn(
-                      "relative flex aspect-square items-center justify-center overflow-hidden rounded-xl p-[14%] outline-offset-2 transition-transform active:scale-95",
-                      on ? "ring-4 ring-black ring-offset-2" : "ring-1 ring-black/10",
-                    )}
-                    style={{ background: color.hex }}
-                  >
-                    <Art url={tile.thumbUrl ?? tile.mediumUrl ?? tile.url} alt="" className="h-full w-auto max-w-full object-contain" />
-                    {lead === color.key && (
-                      <span className="absolute left-1 top-1 rounded bg-black px-1 text-[10px] font-black leading-4 text-white">Lead</span>
-                    )}
-                    {seen && seen !== "clear" && (
-                      <span
-                        className={cn(
-                          "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-black text-white",
-                          seen === "disappears" ? "bg-red-600" : "bg-amber-500",
-                        )}
-                        aria-hidden
-                      >
-                        !
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <ColorBoard
+              palette={palette}
+              selected={selected}
+              lead={lead}
+              visibility={visibility}
+              suggested={suggested}
+              artUrl={tile.thumbUrl ?? tile.mediumUrl ?? tile.url}
+              onToggle={toggle}
+              onFocus={setFocus}
+            />
+            {picked !== null && picked.join() !== suggested.join() && (
+              <button type="button" onClick={() => setPicked(null)} className="mt-2 text-sm font-bold underline underline-offset-4">
+                Use the suggested colors (★)
+              </button>
+            )}
             <div className="mt-3 min-h-5 space-y-1 text-sm">
               {selected.length === 0 ? (
                 <p className="font-semibold text-red-600">Pick at least one color.</p>

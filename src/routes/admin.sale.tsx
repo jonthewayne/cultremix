@@ -70,7 +70,8 @@ function AdminSale() {
               {overview.products.map((product) => (
                 <li key={product.name}>
                   <span className="font-bold">{product.name}</span> · {GARMENT_KINDS[product.kind].label} · {formatPrice(product.priceCents)} (2XL{" "}
-                  {formatPrice(product.largePriceCents)}){product.back ? ` · back +${formatPrice(product.backExtraCents)}` : " · front only"} · {product.colors} colors
+                  {formatPrice(product.largePriceCents)})
+                  {product.back ? ` · back +${formatPrice(product.backExtraCents)} · chest mark +${formatPrice(product.markExtraCents)}` : " · front only"} · {product.colors} colors
                   {product.isDefault ? " · default" : ""}
                   {product.fromAdmin ? "" : " · launch shirt"}
                 </li>

@@ -10,6 +10,7 @@ const FEED_ITEM_KEYS = [
   "backgroundColor",
   "cr",
   "creator",
+  "featured",
   "hearts",
   "kind",
   "parentCr",

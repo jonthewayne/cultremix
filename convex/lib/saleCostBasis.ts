@@ -1,4 +1,4 @@
-import { chosenProducts, offeredShopProducts } from "./shopProduct";
+import { chosenProducts, offeredShopProducts, secondAreaCostCents } from "./shopProduct";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
@@ -36,9 +36,11 @@ export async function unitCostFor(
   if (costs.length === 0) return null;
   const exact = variant?.printfulVariantId !== undefined ? costs.find((c) => c.id === variant.printfulVariantId) : undefined;
   const base = exact?.cents ?? Math.max(...costs.map((c) => c.cents));
-  const extra = (id: string) => product!.placements?.find((p) => p.id === id)?.extraCents ?? 0;
-  // A back print adds the back placement; a chest mark with it is a second placement on the front.
-  const placements = (side === "back" ? extra("back") : 0) + (mark ? Math.max(extra("front"), extra("back")) : 0);
+  const secondArea = secondAreaCostCents(product);
+  // The base price covers one print area, front or back (Printful's order estimate charges a back
+  // print alone the same as a front, November 30, 2026). A chest mark with a back print is a second
+  // area, at the catalog's extra for it.
+  const placements = side === "back" && mark ? secondArea : 0;
   return base + placements;
 }
 

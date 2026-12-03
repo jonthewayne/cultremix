@@ -24,7 +24,7 @@ import { autoConfirmAllowedByEnv, autoConfirmFlagAllows, deploymentEnv, simulate
 import { lateTrouble } from "./lib/orderAlert";
 import { disputeEffect, disputeLabel } from "./lib/disputes";
 import { crNumber } from "./lib/shopify/productSync";
-import { chosenProducts, offeredShopProducts } from "./lib/shopProduct";
+import { chosenProducts, offeredShopProducts, placementExtraCents } from "./lib/shopProduct";
 import { configFor, notifyNewSales, orderLedger, syncOrderEarnings } from "./earnings";
 import { retryDelay, shopifyAdminForAction } from "./shopify";
 import { getViewerUser, isOwner } from "./identity";
@@ -864,7 +864,7 @@ export const simulateSale = mutation({
     }
     const quantity = Math.min(MAX_SIMULATED_QUANTITY, Math.max(1, Math.floor(args.quantity ?? 1)));
     const prices = chosenProducts(work, await offeredShopProducts(ctx)).map(
-      ({ product, placement }) => product.priceCents + (placement.side === "back" ? product.backExtraCents : 0),
+      ({ product, placement }) => product.priceCents + placementExtraCents(product, placement),
     );
     const unitPriceCents = prices.length > 0 ? Math.min(...prices) : 3600;
     const now = Date.now();

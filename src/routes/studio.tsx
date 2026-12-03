@@ -18,6 +18,7 @@ import type { Tile } from "~/components/studio/design";
 import type { Scope } from "~/lib/viewerNav";
 import type { PartValue, PublicPart } from "~/components/studio/RemixPartInputs";
 import { Art } from "~/components/cr/Art";
+import { BatchBackground } from "~/components/studio/BackgroundSwatches";
 import { CrMark } from "~/components/cr/CrMark";
 import { PublishDialog } from "~/components/publish/PublishDialog";
 import { SiteHeader } from "~/components/cr/SiteHeader";
@@ -917,7 +918,7 @@ function StudioPage() {
                 transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
               >
                 <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t-2 border-black pt-3">
-                  <span className="h-4 w-4 shrink-0 border border-black" style={{ background: batch.backgroundColor }} />
+                  <BatchBackground batchId={batch.batchId} color={batch.backgroundColor} palette={palette} />
                   {batch.images.length > 0 && (
                     <span className="flex shrink-0 items-center gap-1">
                       {batch.images.map((image, i) =>

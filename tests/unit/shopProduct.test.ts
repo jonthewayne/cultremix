@@ -114,10 +114,11 @@ describe("what a work sells on", () => {
     expect(hasMark(listing)).toBe(false);
   });
 
-  it("gives a back print's chest mark the front print area, at the back print's price", () => {
+  it("gives a back print's chest mark the front print area, priced as a second print area", () => {
     const listing = listingFor({ offeredColors: ["black"] }, tee, { side: "back", size: 0.65, drop: 0.1, mark: 3 });
     expect(listing.markArea).toEqual(tee.front);
-    expect(listing.priceCents).toBe(tee.priceCents + tee.backExtraCents);
+    expect(listing.priceCents).toBe(tee.priceCents + tee.backExtraCents + tee.markExtraCents);
+    expect(tee.markExtraCents).toBeGreaterThan(0);
     expect(hasMark(listing)).toBe(true);
     const file = { key: "k" } as NonNullable<Doc<"shopProducts">["printFile"]>;
     expect(filesReady({ listing, printFile: file, markFile: undefined })).toBe(false);

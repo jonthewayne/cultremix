@@ -65,9 +65,19 @@ export function garmentKindOf(name: string): GarmentKind {
   return "tee";
 }
 
-// What a back print adds to the price until an admin sets it: Printful charges $5.95 more for a
-// back print on the products checked (its public catalog, GET /products/586, /71, /146).
+// What a back print adds to the price until an admin sets it. Printful's base price covers one
+// print area, front or back: its order estimate (December 2, 2026, 3001, 1717, M2580, 18500,
+// 18000, 3501, LS14001, M2480) charges a back print alone the same as a front, and $5.95 more for
+// front and back together. So this extra is margin, and an admin can set it to $0.
 export const BACK_EXTRA_CENTS = 600;
+
+// What Printful's catalog lists for a second print area ($6.75 on the shirts and hoodies checked),
+// for estimating a chest mark's cost on a product whose placements weren't read.
+export const SECOND_AREA_COST_CENTS = 675;
+
+// What a chest mark (the design small on the front, with a back print) adds until an admin sets it.
+// It's a second print area: Printful charges $5.95 more for it (order estimate, November 30, 2026).
+export const MARK_EXTRA_CENTS = 800;
 
 // What the Print Studio places for (convex/print.ts studio): a product's front, with its colors.
 export type StudioProduct = PrintGeometry & { name: string; colors: Array<{ name: string; hex: string }> };

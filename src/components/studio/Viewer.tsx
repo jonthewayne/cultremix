@@ -11,7 +11,9 @@ import type { Spot } from "~/components/studio/useViewerRoute";
 import type { NavDesign, Scope } from "~/lib/viewerNav";
 import type { Tile } from "~/components/studio/design";
 import { Art } from "~/components/cr/Art";
+import { BackgroundSwatches, stepColor, useBatchBackground } from "~/components/studio/BackgroundSwatches";
 import { COMPARE_MIN } from "~/lib/compare";
+import { GARMENT_COLORS } from "../../../convex/lib/garments";
 import { designItems } from "~/components/studio/design";
 import { DesignMenu } from "~/components/studio/StudioSessions";
 import { inkOn } from "~/lib/imagePrep";
@@ -168,6 +170,9 @@ export function Viewer({
 
   const [checker, setChecker] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The shirt colors, for repainting the background (G steps through them).
+  const palette = useQuery(convexQuery(api.merch.palette, {})).data?.colors ?? GARMENT_COLORS;
+  const backdrop = useBatchBackground(tile?.batchId, tile?.backgroundColor ?? "#ffffff");
   // Which way the last move went, so the next design slides in from that side.
   const [direction, setDirection] = useState(0);
 
@@ -216,6 +221,7 @@ export function Viewer({
     publish: () => {},
     transparency: () => {},
     compare: () => {},
+    background: () => {},
   });
   handlers.current = {
     next: () => go(next),
@@ -227,6 +233,7 @@ export function Viewer({
     publish: () => tile && !tile.publishedCr && !tile.keptId && onPublish?.(tile),
     transparency: () => setChecker((on) => !on),
     compare: pick,
+    background: () => tile && finished(tile) && backdrop.pick(stepColor(palette, backdrop.color, 1)),
   };
   const menuOpenRef = useRef(menuOpen);
   menuOpenRef.current = menuOpen;
@@ -254,7 +261,7 @@ export function Viewer({
     };
   }, []);
 
-  const background = tile?.backgroundColor ?? "#ffffff";
+  const background = backdrop.color;
   const ink = checker ? "#000000" : inkOn(background);
   const surface = checker ? "#ffffff" : background;
   const filled = { background: ink, color: surface };
@@ -342,6 +349,10 @@ export function Viewer({
         );
       })}
     </div>
+  );
+
+  const backgrounds = tile && finished(tile) && !checker && (
+    <BackgroundSwatches palette={palette} value={background} onPick={(hex) => backdrop.pick(hex)} size="sm" />
   );
 
   return (
@@ -460,12 +471,19 @@ export function Viewer({
         </button>
       </div>
 
+      {backgrounds && (
+        <div className="hidden items-center justify-center gap-3 pt-2 md:flex">
+          <span className="text-xs font-bold uppercase tracking-wider">Background</span>
+          {backgrounds}
+        </div>
+      )}
       <p className="hidden pb-4 pt-2 text-center text-xs font-medium md:block [@media(pointer:coarse)]:hidden">
-        ← → move · F favorite · X dismiss · C compare · B start from this · P publish · T transparency · Esc close
+        ← → move · F favorite · X dismiss · C compare · B start from this · P publish · G background · T transparency · Esc close
       </p>
 
       {/* Phones: everything at the bottom, in reach of a thumb. Swipe sideways to move, down to close. */}
       <div className="flex flex-col gap-2 px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-2 md:hidden">
+        {backgrounds && <div className="-mx-3 flex justify-center overflow-x-auto px-3 [&>div]:flex-nowrap">{backgrounds}</div>}
         {scopes}
         <div className="grid grid-cols-[auto_1fr_1fr_auto_auto] items-center gap-2">
           {heart}

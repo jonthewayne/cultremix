@@ -104,7 +104,31 @@ Printful cost (size M, and 2XL where it differs) plus Printful's US shipping for
 | White mug, 11 oz | $6.07 | $7.09 | $18 | $9.80 |
 | Greeting card, 5 × 7 | $2.95 | $4.89 | $8 | $5.41 |
 
-Recommended start: the 3001 tee, the M2580 hoodie, the W101 tote, and the enhanced matte poster, with stickers as a cheap add-on. The fine-art poster is only orderable through Printful's newer API, so it needs extra order code. Other Printful products worth knowing about: phone cases, dad hats (embroidery, so designs need a thread version), beanies, mugs, greeting cards, blankets, puzzles, and canvas shoes.
+Recommended start: the 3001 tee, the M2580 hoodie, the W101 tote, the Yupoong 6245CM dad hat, and the enhanced matte poster, with stickers as a cheap add-on. The fine-art poster is only orderable through Printful's newer API, so it needs extra order code. Other Printful products worth knowing about: phone cases, mugs, greeting cards, blankets, puzzles, and canvas shoes.
+
+### Hats (added December 2, 2026)
+
+Printful's order estimate, one hat shipped in the US ($5.09 shipping). Several hats take a full-color DTF transfer on the front, so detailed art prints as-is; the rest are embroidery only, which needs a simplified version of the design in up to six thread colors. Hat print areas are small and wide (about 5 × 2 in), so tall designs print small.
+
+| Hat | Full-color print | Embroidery | Colors | Suggested price | Left to share |
+| --- | --- | --- | --- | --- | --- |
+| **Yupoong 6245CM dad hat** | $14.02 | $14.94 | 11 | $30 | $15.50 |
+| **Comfort Colors CCST0 sunwashed trucker** | $14.75 | $15.99 | 10 | $32 | $16.71 |
+| Otto Cap 39-165 foam trucker | $12.73 | $12.80 | 13 | $28 | $14.85 |
+| Big Accessories BX003 bucket hat | $15.86 | $16.62 | 3 | $32 | $15.60 |
+| Yupoong 6606 retro trucker | none | $13.56 | 20 | $30 | |
+| Yupoong 6089M snapback | none | $17.23 | 21 | $34 | |
+| Richardson 112 trucker | none | $18.25 | 7 | $36 | |
+| Yupoong 1501KC cuffed beanie | none | $13.05 | 12 | $28 | |
+
+Hats need code beyond the shirt path: a "hat" kind with its own preview, the DTF hat placement (`front_dtf_hat`) in print files and orders, a wide crop or a wide version of the design, and a model photo of a hat. Embroidery adds thread colors to each order.
+
+### Built December 2, 2026 (dev)
+
+- A chest mark with a back print is priced as the second print area it is: products have "Chest mark adds" (default $8) in Admin, Products, and publishing shows it.
+- A back print alone costs Printful nothing extra, so the earnings cost estimate (`convex/lib/saleCostBasis.ts`) and the price check no longer charge it as a second area. "Back print adds" stays a price the admin sets; it can be $0.
+- Admin, Products links each product to its Printful page and shows every print option (front, back, back + chest mark) with its price, Printful's cost, and what's left to share, at S–XL and 2XL.
+- Not yet: products other than shirts, hoodies, and sweatshirts (totes, hats, posters need their own kinds), sleeve prints, and per-option prices beyond these three.
 - Sleeve and inside-label printing: try on a sample hoodie first?
 
 ## Business note: fine-art portraits

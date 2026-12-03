@@ -3,7 +3,9 @@ import {
   BASE_PRICE_CENTS,
   GARMENT_KINDS,
   LARGE_PRICE_CENTS,
+  MARK_EXTRA_CENTS,
   PRINT_PRODUCT,
+  SECOND_AREA_COST_CENTS,
   PRINT_SIZES,
   garmentKindOf,
 } from "../../shared/config/print-products";
@@ -44,6 +46,8 @@ export type ShopProduct = {
   priceCents: number;
   largePriceCents: number;
   backExtraCents: number;
+  // What a chest mark with a back print adds: a second print area.
+  markExtraCents: number;
   front: PrintArea;
   // Absent: it sells front prints only.
   back?: PrintArea;
@@ -69,6 +73,7 @@ export function launchShopProduct(): ShopProduct {
     priceCents: BASE_PRICE_CENTS,
     largePriceCents: LARGE_PRICE_CENTS,
     backExtraCents: BACK_EXTRA_CENTS,
+    markExtraCents: MARK_EXTRA_CENTS,
     front: PRINT_PRODUCT.printArea,
     back: GARMENT_KINDS.tee.back,
     colors: PRINT_PRODUCT.colors.map((color) => {
@@ -125,6 +130,7 @@ export function merchShopProduct(product: Doc<"merchProducts">): ShopProduct {
     priceCents: product.priceCents ?? defaults.priceCents,
     largePriceCents: product.largePriceCents ?? defaults.largePriceCents,
     backExtraCents: backExtraOf(product),
+    markExtraCents: product.markExtraCents ?? MARK_EXTRA_CENTS,
     front: product.frontArea ?? defaults.front,
     ...(hasBack ? { back: product.backArea ?? defaults.back } : {}),
     colors,
@@ -208,7 +214,7 @@ export function listingColors(offered: ReadonlyArray<string> | undefined, produc
 }
 
 export function listingFor(work: Pick<Doc<"works">, "offeredColors">, product: ShopProduct, placement: RelativePlacement): Listing {
-  const extra = placement.side === "back" ? product.backExtraCents : 0;
+  const extra = placementExtraCents(product, placement);
   return {
     ...(product.merchProductId ? { merchProductId: product.merchProductId } : {}),
     printfulProductId: product.printfulProductId,
@@ -224,6 +230,20 @@ export function listingFor(work: Pick<Doc<"works">, "offeredColors">, product: S
     largePriceCents: product.largePriceCents + extra,
     colors: listingColors(work.offeredColors, product),
   };
+}
+
+// What a placement adds to a product's price: a back print adds the back extra, and a chest mark
+// with it adds the mark extra (a second print area). A front print adds nothing.
+export function placementExtraCents(product: Pick<ShopProduct, "backExtraCents" | "markExtraCents">, placement: Pick<RelativePlacement, "side" | "mark">) {
+  if (placement.side !== "back") return 0;
+  return product.backExtraCents + (placement.mark !== undefined ? product.markExtraCents : 0);
+}
+
+// What Printful charges for a chest mark's second print area: the catalog's extra for it, or the
+// usual $6.75 when the product's placements weren't read, so estimates err high.
+export function secondAreaCostCents(product: Pick<Doc<"merchProducts">, "placements">) {
+  const extra = (id: string) => product.placements?.find((p) => p.id === id)?.extraCents ?? 0;
+  return Math.max(extra("front"), extra("back")) || SECOND_AREA_COST_CENTS;
 }
 
 // Whether a listing prints a chest mark on the front as well, in its own file.

@@ -298,3 +298,21 @@ describe("other members", () => {
     await expect(t.mutation(api.studio.setRejected, { generationId: ids[0], rejected: true })).rejects.toThrow(/sign in/i);
   });
 });
+
+describe("batch background", () => {
+  it("lets the batch's owner repaint its background, and no one else", async () => {
+    const t = newTest();
+    const alice = await member(t, "alice");
+    const bob = await member(t, "bob");
+    const sessionId = await addSession(t, alice.userId);
+    const { batchId, ids } = await addBatch(t, sessionId, alice.userId, "bg", { color: "#f2f2ee" });
+    await heart(alice.as, ids[0]);
+    await alice.as.mutation(api.studio.setBatchBackground, { batchId, backgroundColor: "#1A1A1A" });
+    // Its designs, favorites included, show on the new color.
+    const favorites = await alice.as.query(api.studio.sessionFavorites, { sessionId, ...page(10) });
+    expect(favorites.page[0].backgroundColor).toBe("#1a1a1a");
+    await expect(bob.as.mutation(api.studio.setBatchBackground, { batchId, backgroundColor: "#ffffff" })).rejects.toThrow(/not found/i);
+    await expect(alice.as.mutation(api.studio.setBatchBackground, { batchId, backgroundColor: "black" })).rejects.toThrow(/background color/i);
+  });
+});
+

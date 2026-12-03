@@ -5,7 +5,7 @@ import { action, internalAction, internalMutation, internalQuery, mutation, quer
 import { requireAdmin } from "./lib/adminAccess";
 import { GARMENT_COLORS, colorDistance, colorKey, colorsByNearness, nearestGarmentColor } from "./lib/garments";
 import { formatCr } from "./lib/r2";
-import { areaFor, chosenProducts, merchShopProduct, offeredShopProducts } from "./lib/shopProduct";
+import { areaFor, chosenProducts, merchShopProduct, offeredShopProducts, placementExtraCents, secondAreaCostCents } from "./lib/shopProduct";
 import { unitDistributable } from "./lib/saleCosts";
 import { ECONOMIC_CONFIG_V6 } from "./lib/economics";
 import { garmentKindValidator, merchColor, printAreaValidator, relativePlacementValidator } from "./schema/merch";
@@ -81,6 +81,7 @@ export const offered = query({
       priceCents: v.number(),
       largePriceCents: v.number(),
       backExtraCents: v.number(),
+      markExtraCents: v.number(),
       front: printAreaValidator,
       back: v.optional(printAreaValidator),
       colors: v.array(v.object({ key: v.string(), name: v.string(), hex: v.string() })),
@@ -97,6 +98,7 @@ export const offered = query({
       priceCents: product.priceCents,
       largePriceCents: product.largePriceCents,
       backExtraCents: product.backExtraCents,
+      markExtraCents: product.markExtraCents,
       front: product.front,
       ...(product.back ? { back: product.back } : {}),
       colors: product.colors.map(({ key, name, hex }) => ({ key, name, hex })),
@@ -133,7 +135,7 @@ export const comesOn = query({
       name: product.name,
       kind: product.kind,
       side: placement.side,
-      priceCents: product.priceCents + (placement.side === "back" ? product.backExtraCents : 0),
+      priceCents: product.priceCents + placementExtraCents(product, placement),
       placement,
       printArea: areaFor(product, placement.side),
       ...(placement.side === "back" && placement.mark !== undefined ? { markArea: product.front } : {}),
@@ -161,10 +163,24 @@ const productView = v.object({
     priceCents: v.number(),
     largePriceCents: v.number(),
     backExtraCents: v.number(),
+    markExtraCents: v.number(),
     front: printAreaValidator,
     back: v.optional(printAreaValidator),
     custom: v.array(v.string()),
   }),
+  // Each way it can print, with its price, Printful's cost, and what's left to share once costs
+  // are out (economics v6), at S-XL and at 2XL. Absent until Printful's prices are saved.
+  options: v.array(
+    v.object({
+      label: v.string(),
+      priceCents: v.number(),
+      largePriceCents: v.number(),
+      costCents: v.number(),
+      largeCostCents: v.number(),
+      leftCents: v.number(),
+      largeLeftCents: v.number(),
+    }),
+  ),
   // Printful's DTG placements for it, with what each adds to Printful's price.
   placements: v.optional(v.array(v.object({ id: v.string(), extraCents: v.number() }))),
   // When its print areas were read from Printful's print files.
@@ -267,13 +283,14 @@ export const adminList = query({
         ...(p.placements ? { placements: p.placements } : {}),
         ...(p.areasCheckedAt ? { areasCheckedAt: p.areasCheckedAt } : {}),
         shortfall: priceShortfall(p),
+        options: saleOptions(p),
       }));
   },
 });
 
 function saleView(product: Doc<"merchProducts">) {
   const shop = merchShopProduct(product);
-  const custom = (["shopName", "kind", "priceCents", "largePriceCents", "backExtraCents", "frontArea", "backArea"] as const).filter(
+  const custom = (["shopName", "kind", "priceCents", "largePriceCents", "backExtraCents", "markExtraCents", "frontArea", "backArea"] as const).filter(
     (field) => product[field] !== undefined,
   );
   return {
@@ -282,6 +299,7 @@ function saleView(product: Doc<"merchProducts">) {
     priceCents: shop.priceCents,
     largePriceCents: shop.largePriceCents,
     backExtraCents: shop.backExtraCents,
+    markExtraCents: shop.markExtraCents,
     front: shop.front,
     ...(shop.back ? { back: shop.back } : {}),
     custom: [...custom],
@@ -590,6 +608,7 @@ export const adminSetSale = mutation({
     priceCents: v.optional(v.number()),
     largePriceCents: v.optional(v.number()),
     backExtraCents: v.optional(v.number()),
+    markExtraCents: v.optional(v.number()),
     frontArea: v.optional(printAreaValidator),
     backArea: v.optional(printAreaValidator),
   },
@@ -614,6 +633,10 @@ export const adminSetSale = mutation({
     if (backExtraCents !== undefined && (!Number.isInteger(backExtraCents) || backExtraCents < 0 || backExtraCents > 5_000)) {
       throw new ConvexError({ code: "INVALID_INPUT", message: "A back print can add $0 to $50." });
     }
+    const markExtraCents = args.markExtraCents;
+    if (markExtraCents !== undefined && (!Number.isInteger(markExtraCents) || markExtraCents < 0 || markExtraCents > 5_000)) {
+      throw new ConvexError({ code: "INVALID_INPUT", message: "A chest mark can add $0 to $50." });
+    }
     const shopName = args.shopName?.trim().slice(0, 60) || undefined;
     const frontArea = checkedArea(args.frontArea, "front");
     const backArea = checkedArea(args.backArea, "back");
@@ -623,11 +646,11 @@ export const adminSetSale = mutation({
     const keepsChecked = same(frontArea, product.frontArea) && same(backArea, product.backArea);
     // Every price has to cover what the sale costs before anything is shared (economics v6), so a
     // price can't be set before Printful's prices are saved to check it against.
-    const pricing = priceCents !== undefined || largePriceCents !== undefined || backExtraCents !== undefined;
+    const pricing = priceCents !== undefined || largePriceCents !== undefined || backExtraCents !== undefined || markExtraCents !== undefined;
     if (pricing && !product.colors.some((color) => color.variants.some((variant) => variant.costCents !== undefined))) {
       throw new ConvexError({ code: "NO_COSTS", message: "Printful's prices for this product aren't saved yet, so a price can't be checked. Refresh the product first." });
     }
-    const short = priceShortfall({ ...product, priceCents, largePriceCents, backExtraCents });
+    const short = priceShortfall({ ...product, priceCents, largePriceCents, backExtraCents, markExtraCents });
     if (short) throw new ConvexError({ code: "BELOW_COST", message: short });
     await ctx.db.patch("merchProducts", product._id, {
       shopName,
@@ -635,6 +658,7 @@ export const adminSetSale = mutation({
       priceCents,
       largePriceCents,
       backExtraCents,
+      markExtraCents,
       frontArea,
       backArea,
       ...(keepsChecked ? {} : { areasCheckedAt: undefined }),
@@ -751,13 +775,16 @@ export function priceShortfall(product: Doc<"merchProducts">): string | null {
     { label: "The 2XL price", price: shop.largePriceCents, cost: most(true) },
   ];
   if (shop.back) {
-    // A chest mark with a back print is a second placement at Printful, for the same price.
-    const markCost = Math.max(product.placements?.find((p) => p.id === "front")?.extraCents ?? 0, backCost);
+    // Printful's base price covers one print area, so a back print alone costs what a front does
+    // (its order estimate, November 30, 2026). A chest mark with it is a second area, at the
+    // catalog's extra; markExtraCents pays for it.
+    const markCost = secondAreaCostCents(product);
     const plus = (cents: number | null, extra: number) => (cents === null ? null : cents + extra);
-    checks.push({ label: "The price with a back print", price: shop.priceCents + shop.backExtraCents, cost: plus(most(false), backCost) });
-    checks.push({ label: "The 2XL price with a back print", price: shop.largePriceCents + shop.backExtraCents, cost: plus(most(true), backCost) });
-    checks.push({ label: "The price with a back print and chest mark", price: shop.priceCents + shop.backExtraCents, cost: plus(most(false), backCost + markCost) });
-    checks.push({ label: "The 2XL price with a back print and chest mark", price: shop.largePriceCents + shop.backExtraCents, cost: plus(most(true), backCost + markCost) });
+    checks.push({ label: "The price with a back print", price: shop.priceCents + shop.backExtraCents, cost: most(false) });
+    checks.push({ label: "The 2XL price with a back print", price: shop.largePriceCents + shop.backExtraCents, cost: most(true) });
+    const markPrice = shop.backExtraCents + shop.markExtraCents;
+    checks.push({ label: "The price with a back print and chest mark", price: shop.priceCents + markPrice, cost: plus(most(false), markCost) });
+    checks.push({ label: "The 2XL price with a back print and chest mark", price: shop.largePriceCents + markPrice, cost: plus(most(true), markCost) });
   }
   for (const check of checks) {
     if (check.cost === null || unitDistributable(check.price, check.cost, allowance) >= 0) continue;
@@ -766,6 +793,43 @@ export function priceShortfall(product: Doc<"merchProducts">): string | null {
     return `${check.label} (${dollars(check.price)}) doesn't cover what a sale costs: Printful's ${dollars(check.cost)}, the card fee, shipping, and ${dollars(allowance)} to run things. It needs to be at least ${dollars(least)}.`;
   }
   return null;
+}
+
+// Each way a product prints, priced as buyers would pay and costed at Printful's catalog prices for
+// the costliest size each price covers, with what's left to share after every cost
+// (unitDistributable). Empty until Printful's prices are saved.
+export function saleOptions(product: Doc<"merchProducts">) {
+  const shop = merchShopProduct(product);
+  const sized = product.colors.flatMap((color) => color.variants.flatMap((v) => (v.costCents === undefined ? [] : [{ size: v.size, cents: v.costCents }])));
+  if (sized.length === 0) return [];
+  const most = (large: boolean) => {
+    const cents = sized.filter((row) => REGULAR.has(row.size) !== large).map((row) => row.cents);
+    return cents.length > 0 ? Math.max(...cents) : Math.max(...sized.map((row) => row.cents));
+  };
+  const allowance = ECONOMIC_CONFIG_V6.operatingAllowanceCents ?? 0;
+  const option = (label: string, priceExtra: number, costExtra: number) => {
+    const price = shop.priceCents + priceExtra;
+    const large = shop.largePriceCents + priceExtra;
+    const cost = most(false) + costExtra;
+    const largeCost = most(true) + costExtra;
+    return {
+      label,
+      priceCents: price,
+      largePriceCents: large,
+      costCents: cost,
+      largeCostCents: largeCost,
+      leftCents: unitDistributable(price, cost, allowance),
+      largeLeftCents: unitDistributable(large, largeCost, allowance),
+    };
+  };
+  const out = [option("Front", 0, 0)];
+  if (shop.back) {
+    // Printful's base price covers one print area, front or back (its order estimate charges a
+    // back print alone the same as a front); a chest mark is a second area at its catalog extra.
+    out.push(option("Back", shop.backExtraCents, 0));
+    out.push(option("Back + chest mark", shop.backExtraCents + shop.markExtraCents, secondAreaCostCents(product)));
+  }
+  return out;
 }
 
 function dollars(cents: number) {

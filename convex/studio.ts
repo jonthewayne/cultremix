@@ -1100,6 +1100,25 @@ export const setRejected = mutation({
 
 // ---- Internal steps used by imageGen.runTile and imageGen.runBatch ----
 
+// Repaints a batch's background after it's made: its designs are transparent, so the color is only
+// how the studio shows them and the colors Publish suggests first. Generation doesn't use it.
+export const setBatchBackground = mutation({
+  args: { batchId: v.id("batches"), backgroundColor: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireMember(ctx);
+    const batch = await ctx.db.get("batches", args.batchId);
+    if (!batch || batch.ownerId !== user._id) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Batch not found." });
+    }
+    if (!HEX.test(args.backgroundColor)) {
+      throw new ConvexError({ code: "INVALID_INPUT", message: "Pick a background color." });
+    }
+    await ctx.db.patch("batches", batch._id, { backgroundColor: args.backgroundColor.toLowerCase() });
+    return null;
+  },
+});
+
 const attachmentView = v.object({
   key: v.string(),
   styleOnly: v.boolean(),

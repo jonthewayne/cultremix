@@ -130,3 +130,93 @@ describe("costs before sharing", () => {
     await admin.mutation(api.merch.adminSetSale, { productId, priceCents: 2400, largePriceCents: 2600 });
   });
 });
+
+describe("pricing each print option", () => {
+  it("charges a chest mark as a second print area and shows every option's margin", async () => {
+    const t = newTest();
+    const { owner } = await setup(t, 1295);
+    await t.run(async (ctx) => {
+      await ctx.db.patch("users", owner, { authId: "auth-owner" });
+      const product = (await ctx.db.query("merchProducts").first())!;
+      await ctx.db.patch("merchProducts", product._id, { placements: [{ id: "front", extraCents: 675 }, { id: "back", extraCents: 675 }] });
+    });
+    const productId = await t.run(async (ctx) => (await ctx.db.query("merchProducts").first())!._id);
+    const admin = t.withIdentity({ subject: "auth-owner", issuer: "test" });
+    await admin.mutation(api.merch.adminSetSale, { productId, priceCents: 2400, largePriceCents: 2600, backExtraCents: 0, markExtraCents: 800 });
+    const [view] = await admin.query(api.merch.adminList, {});
+    expect(view.sale).toMatchObject({ backExtraCents: 0, markExtraCents: 800 });
+    const byLabel = new Map(view.options.map((option) => [option.label, option]));
+    // A back print alone costs Printful what a front does; a chest mark adds a second area.
+    expect(byLabel.get("Front")).toMatchObject({ priceCents: 2400, costCents: 1295 });
+    expect(byLabel.get("Back")).toMatchObject({ priceCents: 2400, costCents: 1295 });
+    expect(byLabel.get("Back + chest mark")).toMatchObject({ priceCents: 3200, costCents: 1295 + 675 });
+    expect(byLabel.get("Front")!.leftCents).toBe(byLabel.get("Back")!.leftCents);
+    // A chest mark priced below its cost is refused.
+    await expect(
+      admin.mutation(api.merch.adminSetSale, { productId, priceCents: 1600, largePriceCents: 2600, backExtraCents: 0, markExtraCents: 0 }),
+    ).rejects.toThrow(/chest mark/u);
+  });
+});
+
+
+describe("what a print option costs to make", () => {
+  async function saleWith(placement: { side: "front" | "back"; size: number; drop: number; mark?: number }, orderId: number) {
+    const t = newTest();
+    await setup(t, 1295);
+    await t.run(async (ctx) => {
+      const product = (await ctx.db.query("merchProducts").first())!;
+      await ctx.db.patch("merchProducts", product._id, { placements: [{ id: "front", extraCents: 0 }, { id: "back", extraCents: 675 }] });
+      const listing = (await ctx.db.query("shopProducts").first())!;
+      await ctx.db.patch("shopProducts", listing._id, { listing: { ...listing.listing!, placement } });
+    });
+    shopify.set(rawOrder({ id: orderId, lines: [{ id: 21, variant: 1002, quantity: 1, price: "36.00" }] }));
+    await deliver(t, { topic: "orders/paid", body: { id: orderId } });
+    return await t.run(async (ctx) => (await ctx.db.query("orderItems").collect())[0]);
+  }
+
+  it("charges a back print alone what a front costs, and a chest mark as a second area", async () => {
+    const back = await saleWith({ side: "back", size: 0.9, drop: 0.05 }, 7101);
+    expect(back.costs?.productionCents).toBe(1295);
+    const marked = await saleWith({ side: "back", size: 0.9, drop: 0.05, mark: 3 }, 7102);
+    expect(marked.costs?.productionCents).toBe(1295 + 675);
+  });
+});
+
+describe("featuring from the feed", () => {
+  it("is for the owner and ops only", async () => {
+    const t = newTest();
+    const owner = await makeUser(t, { name: "Owner", platformRole: "super_admin_owner" });
+    const support = await makeUser(t, { name: "Support", platformRole: "super_admin_support" });
+    const a = await makeUser(t, { name: "A", creatorNumber: 2 });
+    const workId = await makeWork(t, { creatorId: a, family: 101, expression: 1 });
+    await t.run(async (ctx) => {
+      await ctx.db.patch("users", owner, { authId: "auth-owner" });
+      await ctx.db.patch("users", support, { authId: "auth-support" });
+    });
+    const asOwner = t.withIdentity({ subject: "auth-owner", issuer: "test" });
+    const asSupport = t.withIdentity({ subject: "auth-support", issuer: "test" });
+    await expect(asSupport.mutation(api.feed.setFeatured, { workId, featured: true })).rejects.toThrow();
+    await asOwner.mutation(api.feed.setFeatured, { workId, featured: true });
+    const page = await t.query(api.feed.latest, { paginationOpts: { numItems: 5, cursor: null } });
+    expect(page.page.find((item) => item.workId === workId)?.featured).toBe(true);
+  });
+});
+
+
+describe("a chest mark on a product whose placements weren't read", () => {
+  it("costs the usual second area everywhere: the price check, the options table, and the sale", async () => {
+    const t = newTest();
+    const { owner } = await setup(t, 1295);
+    await t.run((ctx) => ctx.db.patch("users", owner, { authId: "auth-owner" }));
+    const productId = await t.run(async (ctx) => (await ctx.db.query("merchProducts").first())!._id);
+    const admin = t.withIdentity({ subject: "auth-owner", issuer: "test" });
+    // $16 with a free chest mark would leave less than nothing once the mark's $6.75 is counted.
+    await expect(
+      admin.mutation(api.merch.adminSetSale, { productId, priceCents: 1600, largePriceCents: 2600, backExtraCents: 0, markExtraCents: 0 }),
+    ).rejects.toThrow(/chest mark/u);
+    await admin.mutation(api.merch.adminSetSale, { productId, priceCents: 2400, largePriceCents: 2600, backExtraCents: 0, markExtraCents: 800 });
+    const [view] = await admin.query(api.merch.adminList, {});
+    expect(view.options.find((option) => option.label === "Back + chest mark")?.costCents).toBe(1295 + 675);
+  });
+});
+

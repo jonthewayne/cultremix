@@ -24,6 +24,7 @@ export type OfferedProduct = {
   priceCents: number;
   largePriceCents: number;
   backExtraCents: number;
+  markExtraCents: number;
   front: PrintArea;
   back?: PrintArea;
   colors: Array<{ key: string; name: string; hex: string }>;
@@ -86,6 +87,8 @@ export function PrintChoices({
   const set = (next: Partial<RelativePlacement>) => onChange({ ...current, ...next });
   const markPreset = markKeyOf(current.mark);
   const markWidth = current.mark !== undefined ? markPlacement(current.mark, aspect, focused.front).widthIn : null;
+  // A chest mark is a second print area, so it adds to the price (Admin, Products).
+  const markNote = focused.markExtraCents > 0 ? ` It adds ${formatPrice(focused.markExtraCents)} to the price.` : "";
   // "the hoodie", or the product's name when two products on offer are the same kind.
   const sameKind = products.filter((product) => product.kind === focused.kind).length > 1;
   const called = sameKind ? focused.name : GARMENT_KINDS[focused.kind].label.toLowerCase();
@@ -268,8 +271,8 @@ export function PrintChoices({
             )}
             <p className="mt-2 text-sm text-neutral-600">
               {markWidth !== null
-                ? `The same design, ${markWidth.toFixed(1)} in wide, on the left chest. It doesn't change the price.`
-                : "The same design, small, on the left chest, the way back prints often have one. It doesn't change the price."}
+                ? `The same design, ${markWidth.toFixed(1)} in wide, on the left chest.${markNote}`
+                : `The same design, small, on the left chest, the way back prints often have one.${markNote}`}
             </p>
           </div>
         )}

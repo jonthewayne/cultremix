@@ -327,12 +327,13 @@ describe("approving a work for sale", () => {
     await admin.mutation(api.sales.approve, { workId });
     const hoodieId = (await rows(t, workId)).find((row) => row.productKey === "printful-146")!._id;
     const hoodie = async () => (await rows(t, workId)).find((row) => row._id === hoodieId)!;
-    // The mark goes on the hoodie's front print area (its kind's 14 x 14 in), at the back print's price.
+    // The mark goes on the hoodie's front print area (its kind's 14 x 14 in), priced as a second
+    // print area: the back print's price plus the chest mark's $8.
     expect((await hoodie()).listing).toMatchObject({
       placement: { side: "back", size: 0.9, drop: 0.05, mark: 3 },
       printArea: { widthIn: 12, heightIn: 16 },
       markArea: { widthIn: 14, heightIn: 14 },
-      priceCents: 6000,
+      priceCents: 6800,
     });
     const [first] = await versions(t, workId);
     await t.mutation(internal.print.recordVersion, { versionId: first._id, key: "fake:art.png", width: 3000, height: 3000, metrics: METRICS });

@@ -197,3 +197,139 @@ export function visibilityOn(
   if (share >= FAINT_SHARE && edgeBlends) return "faint";
   return "clear";
 }
+
+// ---- Which shirt colors suit a design ----
+// Reading well isn't enough: a pink shirt under an orange-and-teal design reads, but clashes. A
+// shirt color suits a design when it's a neutral (black, white, naturals, greys), when it echoes
+// one of the design's own inks or the background it was made on, or when it's the opposite hue of
+// the design's main ink. A strong color unrelated to the design clashes. Each color's score mixes
+// how much of the design stays visible on it with how well it fits; suggestShirtColors picks the
+// best few, skipping near-duplicates (black and a charcoal) so the picks give real choice.
+
+export type ColorFit = "neutral" | "background" | "echo" | "mono" | "complement" | "clash";
+export type ColorRank = { key: string; score: number; visibility: Visibility; fit: ColorFit };
+
+type Lab = [number, number, number];
+const NEUTRAL_CHROMA = 14;
+// Navy, charcoal-blue, and other deep muted shades wear like neutrals.
+const DARK_NEUTRAL = { lightness: 30, chroma: 30 };
+const INK_CHROMA = 18;
+const INK_SHARE = 0.05;
+// Close enough in hue to read as the same family (red with maroon, not red with orange).
+const ECHO_HUE = 15;
+const SUGGEST_SCORE = 0.6;
+const DUPLICATE_DISTANCE = 12;
+
+const chroma = (lab: Lab) => Math.hypot(lab[1], lab[2]);
+const hueOf = (lab: Lab) => (Math.atan2(lab[2], lab[1]) * 180) / Math.PI;
+function hueGap(a: Lab, b: Lab) {
+  const gap = Math.abs(hueOf(a) - hueOf(b)) % 360;
+  return gap > 180 ? 360 - gap : gap;
+}
+
+// The design's main inks: its pixels grouped into coarse Lab boxes, with each box's share.
+export function designInks(pixels: ReadonlyArray<[number, number, number]>): Array<{ lab: Lab; share: number }> {
+  const boxes = new Map<string, { sum: Lab; count: number }>();
+  for (const pixel of pixels) {
+    const lab = toLab(pixel);
+    const id = lab.map((part) => Math.round(part / 14)).join(",");
+    const box = boxes.get(id) ?? { sum: [0, 0, 0] as Lab, count: 0 };
+    box.sum = [box.sum[0] + lab[0], box.sum[1] + lab[1], box.sum[2] + lab[2]];
+    box.count += 1;
+    boxes.set(id, box);
+  }
+  const total = pixels.length || 1;
+  return [...boxes.values()]
+    .map((box) => ({ lab: box.sum.map((part) => part / box.count) as Lab, share: box.count / total }))
+    .filter((ink) => ink.share >= INK_SHARE)
+    .sort((a, b) => b.share - a.share);
+}
+
+export function rankShirtColors(
+  pixels: { all: ReadonlyArray<[number, number, number]>; edge?: ReadonlyArray<[number, number, number]> },
+  backgroundHex: string,
+  palette: Palette,
+): Array<ColorRank> {
+  const inks = designInks(pixels.all).filter((ink) => chroma(ink.lab) >= INK_CHROMA);
+  const mainInk = inks[0];
+  // Gradients and photo-like art spread their color thin, so no ink reaches a 5% share. When a
+  // fifth of the pixels are colorful anyway, it's busy art, not black-and-white: strong shirt
+  // colors are a gamble with it.
+  const colorful = pixels.all.length > 0 ? pixels.all.filter((pixel) => chroma(toLab(pixel)) >= INK_CHROMA).length / pixels.all.length : 0;
+  const busy = !mainInk && colorful >= 0.2;
+  const background = rgbOf(backgroundHex);
+  const backgroundLab = background ? toLab(background) : null;
+  return palette
+    .flatMap((color) => {
+      const rgb = rgbOf(color.hex);
+      if (!rgb) return [];
+      const lab = toLab(rgb);
+      const visibility = visibilityOn(pixels.all, color.hex, pixels.edge);
+      const shows = 1 - blendShare(pixels.all, color.hex);
+      let fit: ColorFit;
+      let harmony: number;
+      if (chroma(lab) < NEUTRAL_CHROMA || (lab[0] < DARK_NEUTRAL.lightness && chroma(lab) < DARK_NEUTRAL.chroma)) {
+        fit = "neutral";
+        harmony = chroma(lab) < NEUTRAL_CHROMA ? 1 : 0.9;
+      } else if (backgroundLab && labDistance(lab, backgroundLab) < 14) {
+        fit = "background";
+        harmony = 0.95;
+      } else if (inks.some((ink) => hueGap(ink.lab, lab) < ECHO_HUE)) {
+        fit = "echo";
+        harmony = 0.85;
+      } else if (busy) {
+        fit = "clash";
+        harmony = chroma(lab) < 25 ? 0.5 : 0.3;
+      } else if (!mainInk) {
+        // Black, white, or grey art goes on most colors; quieter shades suit it better.
+        fit = "mono";
+        harmony = chroma(lab) < 40 ? 0.75 : 0.6;
+      } else if (hueGap(mainInk.lab, lab) >= 150) {
+        fit = "complement";
+        harmony = 0.6;
+      } else {
+        fit = "clash";
+        harmony = chroma(lab) < 25 ? 0.45 : 0.15;
+      }
+      let score = 0.45 * shows + 0.55 * harmony;
+      if (visibility === "faint") score *= 0.8;
+      if (visibility === "disappears") score = 0;
+      return [{ key: color.key, score: Math.round(score * 1000) / 1000, visibility, fit }];
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+// The colors a design starts with when its pixels are known: the shade of the background it was
+// made on first (when it suits), then the best fits, up to DEFAULT_COLOR_COUNT, without two that
+// look nearly the same. Only colors the design reads clearly on and that score at the bar are
+// suggested, and one place is kept for the best color that echoes or answers the design (so the
+// picks aren't only neutrals). Fewer, or none, when few colors suit it: the member then picks.
+export function suggestShirtColors(
+  pixels: { all: ReadonlyArray<[number, number, number]>; edge?: ReadonlyArray<[number, number, number]> },
+  backgroundHex: string,
+  palette: Palette,
+): Array<string> {
+  if (palette.length === 0) return [];
+  if (pixels.all.length === 0) return defaultOfferedColors(backgroundHex, new Set(), palette);
+  // Never a color that reads poorly, scores under the bar, or clashes with the design.
+  const ranks = rankShirtColors(pixels, backgroundHex, palette).filter(
+    (rank) => rank.visibility === "clear" && rank.score >= SUGGEST_SCORE && rank.fit !== "clash",
+  );
+  if (ranks.length === 0) return [];
+  const hexOf = new Map(palette.map((color) => [color.key, color.hex]));
+  // The background's own shade leads only when the palette really has it (not just its nearest).
+  const nearest = nearestGarmentColor(backgroundHex, palette);
+  const own = colorDistance(nearest.hex, backgroundHex) < 14 ? nearest.key : null;
+  const ordered = [...ranks.filter((rank) => rank.key === own), ...ranks.filter((rank) => rank.key !== own)];
+  const accent = ordered.find((rank) => rank.fit === "echo" || rank.fit === "complement" || rank.fit === "background");
+  const near = (a: string, b: string) => colorDistance(hexOf.get(a)!, hexOf.get(b)!) < DUPLICATE_DISTANCE;
+  const keys: Array<string> = [];
+  for (const rank of ordered) {
+    // Leave the last place for the accent color when there is one.
+    const room = accent && !keys.includes(accent.key) && rank.key !== accent.key ? DEFAULT_COLOR_COUNT - 1 : DEFAULT_COLOR_COUNT;
+    if (keys.length >= room) continue;
+    if (keys.some((key) => near(key, rank.key))) continue;
+    keys.push(rank.key);
+  }
+  return keys;
+}
