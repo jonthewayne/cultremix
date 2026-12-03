@@ -8,6 +8,7 @@ import { GARMENT_COLORS, nearestGarmentColor } from "../../../convex/lib/garment
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { Palette } from "../../../convex/lib/garments";
 import { Art } from "~/components/cr/Art";
+import { ImageLightbox } from "~/components/studio/ImageLightbox";
 import { LoadMore, PAGE, Skeleton } from "~/components/studio/LoadMore";
 import { useReturnFocus } from "~/hooks/use-return-focus";
 import { cn } from "~/lib/utils";
@@ -22,6 +23,9 @@ export type Slot = {
   id: string;
   imageId?: Id<"userImages">;
   previewUrl: string;
+  // The original, when the preview is a smaller copy (an image brought back or one of your designs),
+  // for seeing it big.
+  fullUrl?: string;
   uploading: boolean;
 };
 export type StyleSlot = Slot & { weight: number };
@@ -126,10 +130,25 @@ export function ImageTray({
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [colorsOpen, setColorsOpen] = useState(false);
+  // The attached image open big (ImageLightbox), by its slot, so removing or reordering images
+  // can't leave it pointing at another one (or none).
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = viewingId === null ? -1 : images.findIndex((slot) => slot.id === viewingId);
+  useEffect(() => {
+    if (viewingId !== null && viewing < 0) setViewingId(null);
+  }, [viewingId, viewing]);
   const room = MAX_IMAGES - images.length;
   const shirt = nearestGarmentColor(color, palette);
   const onShirt = shirt.hex.toLowerCase() === color.toLowerCase();
   return (
+    <>
+    {viewing >= 0 && (
+      <ImageLightbox
+        images={images.map((slot, n) => ({ url: slot.fullUrl ?? slot.previewUrl, thumbUrl: slot.previewUrl, label: "Image " + (n + 1) }))}
+        start={viewing}
+        onClose={() => setViewingId(null)}
+      />
+    )}
     <div
       onDragOver={(e) => {
         e.preventDefault();
@@ -152,8 +171,16 @@ export function ImageTray({
             className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border-2 border-black p-1.5"
             style={{ background: color }}
           >
-            <Thumb url={slot.previewUrl} className="max-h-full max-w-full object-contain" />
-            <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black text-xs font-black text-white">
+            <button
+              type="button"
+              onClick={() => setViewingId(slot.id)}
+              className="flex h-full w-full items-center justify-center"
+              aria-label={"See image " + (i + 1) + " big"}
+              title="See it big"
+            >
+              <Thumb url={slot.previewUrl} className="max-h-full max-w-full object-contain" />
+            </button>
+            <span className="pointer-events-none absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black text-xs font-black text-white">
               {i + 1}
             </span>
             <button
@@ -171,7 +198,7 @@ export function ImageTray({
               </span>
             </button>
             {reading && (
-              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
                 {slot.uploading ? "Uploading" : "Reading"}
                 <Dots />
               </span>
@@ -244,6 +271,7 @@ export function ImageTray({
         }}
       />
     </div>
+    </>
   );
 }
 

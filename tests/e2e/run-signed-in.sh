@@ -95,6 +95,30 @@ agent-browser screenshot body .tmp/screenshots/signed-in-studio.png >/dev/null
 wait_ready "input[type=file]"
 agent-browser upload "input[type=file]" tests/e2e/fixtures/photo.heic >/dev/null
 wait_text "open HEIC photos"
+# Two images it can open go in the tray; tapping one opens it big, the arrow keys page between
+# them, and Escape closes. Uploading stores the images on the dev deployment and asks for their
+# notes (a small reading call); the member and its images are removed at the end. The absolute
+# paths matter: agent-browser reads files from its own folder.
+agent-browser upload "input[type=file]" "$PWD/tests/image-e2e/fixtures/lion.webp" >/dev/null
+wait_ready "button[aria-label^=See]"
+agent-browser upload "input[type=file]" "$PWD/tests/image-e2e/fixtures/cat-photo.webp" >/dev/null
+for _ in $(seq 1 80); do
+  [[ "$(agent-browser eval "document.querySelectorAll('button[aria-label^=See]').length")" == "2" ]] && break
+  sleep 0.5
+done
+agent-browser find role button click --name "See image 1 big" >/dev/null
+wait_text "1 / 2"
+[[ "$(agent-browser eval "Boolean(document.querySelector('[role=dialog][aria-label=\'Attached images\']'))")" == "true" ]] || fail "The attached image didn't open big"
+agent-browser press ArrowRight >/dev/null
+wait_text "2 / 2"
+a11y
+agent-browser screenshot body .tmp/screenshots/signed-in-attached.png >/dev/null
+agent-browser press Escape >/dev/null
+for _ in $(seq 1 20); do
+  [[ "$(agent-browser eval "Boolean(document.querySelector('[aria-label=\'Attached images\']'))")" == "false" ]] && break
+  sleep 0.25
+done
+[[ "$(agent-browser eval "Boolean(document.querySelector('[aria-label=\'Attached images\']'))")" == "false" ]] || fail "Escape didn't close the attached image"
 
 # A work page, signed in: a heart button and Remix this, which starts a remix session.
 go "$BASE_URL/"

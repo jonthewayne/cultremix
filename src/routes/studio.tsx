@@ -41,6 +41,7 @@ import { Compare } from "~/components/studio/Compare";
 import { FavoritesTray } from "~/components/studio/FavoritesTray";
 import { JudgeWelcome } from "~/components/studio/JudgeWelcome";
 import { Viewer } from "~/components/studio/Viewer";
+import { ImageLightbox } from "~/components/studio/ImageLightbox";
 import { designItems, isFailed } from "~/components/studio/design";
 import { useDesignActions } from "~/components/studio/designActions";
 import { useCompareRoute } from "~/components/studio/useCompareRoute";
@@ -124,6 +125,8 @@ function StudioPage() {
   const designActions = useDesignActions(s);
   // Dismissed designs stay hidden unless the member shows them.
   const [showDismissed, setShowDismissed] = useState(false);
+  // A batch's attached images open big (ImageLightbox): its images, then its style images.
+  const [attached, setAttached] = useState<{ batchId: string; index: number } | null>(null);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
   const viewer = useQuery(convexQuery(api.identity.viewer, {})).data;
   const generate = useMutation(api.studio.generate);
@@ -267,7 +270,7 @@ function StudioPage() {
   // A design or a published work's art, brought in as an image or a style. Resolves to its number (an
   // image already there keeps its own) and how many there are then, or null if it didn't join.
   const addExisting = useCallback(
-    async (key: string, url: string, asStyle: boolean): Promise<{ n: number; count: number } | null> => {
+    async (key: string, url: string, asStyle: boolean, fullUrl?: string): Promise<{ n: number; count: number } | null> => {
       const list = asStyle ? stylesRef.current : imagesRef.current;
       const there = list.findIndex((slot) => slot.previewUrl === url);
       if (there >= 0) return { n: there + 1, count: list.length };
@@ -276,7 +279,7 @@ function StudioPage() {
         return null;
       }
       const id = newSlotId();
-      const slot = { id, previewUrl: url, uploading: true };
+      const slot = { id, previewUrl: url, ...(fullUrl ? { fullUrl } : {}), uploading: true };
       if (asStyle) {
         stylesRef.current = [...stylesRef.current, { ...slot, weight: 100 }];
         setStyles((current) => [...current, { ...slot, weight: 100 }]);
@@ -335,7 +338,7 @@ function StudioPage() {
       setImages(
         last.images.flatMap((image) => {
           const previewUrl = image.thumbUrl ?? image.url;
-          return previewUrl ? [{ id: newSlotId(), imageId: image.imageId, previewUrl, uploading: false }] : [];
+          return previewUrl ? [{ id: newSlotId(), imageId: image.imageId, previewUrl, fullUrl: image.url, uploading: false }] : [];
         }),
       );
       setStyles(
@@ -355,7 +358,7 @@ function StudioPage() {
       const preview = artThumbUrl ?? artUrl;
       if (artKey && preview) {
         setColor(shirtHex(backgroundColor));
-        void addExisting(artKey, preview, false);
+        void addExisting(artKey, preview, false, artUrl);
       }
     }
   }, [s, session, addExisting, shirtHex]);
@@ -381,7 +384,7 @@ function StudioPage() {
         // that's no longer offered).
         setColor(shirtHex(result.backgroundColor));
         const preview = result.artThumbUrl ?? result.artUrl;
-        if (result.artKey && preview) void addExisting(result.artKey, preview, false);
+        if (result.artKey && preview) void addExisting(result.artKey, preview, false, result.artUrl);
         void navigate({ to: "/studio", search: { s: result.sessionId }, replace: true });
       })
       .catch((err) => setError(errorMessage(err)));
@@ -396,7 +399,7 @@ function StudioPage() {
     const preview = tile.thumbUrl ?? tile.url;
     if (!tile.key || !preview) return;
     if (imagesRef.current.length === 0 && !colorPicked.current) setColor(shirtHex(tile.backgroundColor));
-    void addExisting(tile.key, preview, false);
+    void addExisting(tile.key, preview, false, tile.url);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   // A fresh prompt in this session, starting from one design: it becomes image 1, and the request,
@@ -405,7 +408,7 @@ function StudioPage() {
     const preview = tile.thumbUrl ?? tile.url;
     if (!tile.key || !preview) return;
     const id = newSlotId();
-    imagesRef.current = [{ id, previewUrl: preview, uploading: true }];
+    imagesRef.current = [{ id, previewUrl: preview, fullUrl: tile.url, uploading: true }];
     stylesRef.current = [];
     setImages(imagesRef.current);
     setStyles([]);
@@ -437,11 +440,11 @@ function StudioPage() {
     if (!tile.key || !preview) return;
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (SHOW_STYLE_MIXER) {
-      void addExisting(tile.key, preview, true);
+      void addExisting(tile.key, preview, true, tile.url);
       return;
     }
     if (imagesRef.current.length === 0 && !colorPicked.current) setColor(shirtHex(tile.backgroundColor));
-    void addExisting(tile.key, preview, false).then((added) => {
+    void addExisting(tile.key, preview, false, tile.url).then((added) => {
       if (!added) return;
       const next = withStyleOf(requestRef.current, added.n, added.count, MAX_REQUEST);
       if (next === null) {
@@ -599,6 +602,12 @@ function StudioPage() {
   };
 
   const batches = session ? batchPages.results : [];
+  const attachedBatch = attached ? batches.find((batch) => batch.batchId === attached.batchId) : undefined;
+  // The attached-images view closes when its batch leaves the page (another session) or the
+  // design viewer opens, so the two never stack.
+  useEffect(() => {
+    if (attached && (!attachedBatch || viewerRoute.spot)) setAttached(null);
+  }, [attached, attachedBatch, viewerRoute.spot]);
 
   // "Try again" on a batch that didn't work: the same request runs again, and its designs land on top.
   const batchesTop = useRef<HTMLElement>(null);
@@ -931,9 +940,16 @@ function StudioPage() {
                             onOpen={(view) => viewerRoute.open({ view, scope: "session" })}
                           />
                         ) : (
-                          <span key={i} className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-md border border-black bg-neutral-100">
-                            <Art url={image.thumbUrl ?? image.url} alt={`Image ${i + 1}`} className="max-h-full max-w-full object-contain" />
-                          </span>
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setAttached({ batchId: batch.batchId, index: i })}
+                            className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-md border border-black bg-neutral-100 transition-transform hover:-translate-y-0.5"
+                            aria-label={`See image ${i + 1} big`}
+                            title="See it big"
+                          >
+                            <Art url={image.thumbUrl ?? image.url} alt="" className="max-h-full max-w-full object-contain" />
+                          </button>
                         ),
                       )}
                     </span>
@@ -956,10 +972,15 @@ function StudioPage() {
                     {batch.presets.length > 0 && <span className="font-normal text-neutral-500"> · {batch.presets.join(", ")}</span>}
                   </p>
                   {batch.styles.length > 0 && (
-                    <span className="flex shrink-0 items-center gap-2 text-sm text-neutral-500">
+                    <button
+                      type="button"
+                      onClick={() => setAttached({ batchId: batch.batchId, index: batch.images.length })}
+                      className="flex shrink-0 items-center gap-2 text-sm text-neutral-500 hover:text-black"
+                      aria-label="Style images: see them big"
+                    >
                       Style
                       <StyleChips items={batch.styles.map((style) => ({ url: style.thumbUrl ?? style.url, share: style.share, job: style.job }))} />
-                    </span>
+                    </button>
                   )}
                   {batch.engine && <span className="shrink-0 rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-bold">{batch.engine}</span>}
                   {batch.tiles.some((t) => t.status === "queued" || t.status === "dispatched") && (
@@ -1060,6 +1081,21 @@ function StudioPage() {
         )}
       </AnimatePresence>
       <AnimatePresence>
+        {attachedBatch && attached && !viewerRoute.spot && (
+          <ImageLightbox
+            key="attached"
+            images={[
+              ...attachedBatch.images.map((image, n) => ({
+                url: image.url,
+                thumbUrl: image.thumbUrl,
+                label: `Image ${n + 1}${image.design ? " · one of your designs" : ""}`,
+              })),
+              ...attachedBatch.styles.map((style, n) => ({ url: style.url, thumbUrl: style.thumbUrl, label: `Style ${n + 1} · ${style.share}%` })),
+            ]}
+            start={attached.index}
+            onClose={() => setAttached(null)}
+          />
+        )}
         {s && viewerRoute.spot && (
           <Viewer
             sessionId={s}
