@@ -1,6 +1,6 @@
 # Shirt Club and "buy it, make it yours"
 
-Status: plan for Jon's review (December 5, 2026). Nothing here is built. Numbers come from Printful's order estimate on December 5, 2026 (Bella+Canvas 3001, size M, US) and economics v6.
+Status: parked as a possible idea (Jon, December 9, 2026): the subscription adds too many moving parts for now. Nothing here is built. Numbers come from Printful's order estimate on December 5, 2026 (Bella+Canvas 3001, size M, US) and economics v6.
 
 ## The one idea underneath both
 
@@ -26,15 +26,15 @@ Credits top up separately. A pass carries over one month, then expires, with rem
 
 ### What CultRemix keeps each month
 
-Costs per shirt: Printful $11.92, creators paid as on a $24 sale ($1.73, 15% of the $11.51 left after costs), and the $1 running allowance counted as CultRemix's. Card fee 2.9% + 30¢ on the plan charge. Credits cost about 6.5¢ each when used (a 2-credit batch is about 13¢). Members pay shipping on each order, so it's left out.
+Costs per shirt: Printful $11.92, creators paid as on a $24 sale ($1.49: 15% of the $9.91 left after Printful, the card fee, and the $1 allowance), and the $1 running allowance counted as CultRemix's. Card fee 2.9% + 30¢ on the plan charge. Credits cost about 6.5¢ each when used (a 2-credit batch is about 13¢). Members pay shipping on each order, so it's left out.
 
 | Plan | Price | Printful | Creators | Card fee | Credits, all used | CultRemix keeps (all credits used) | (half used) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| One Shirt | $22 | $11.92 | $1.73 | $0.94 | $2.60 | **$4.81** | $6.11 |
-| Two Shirts | $42 | $23.84 | $3.46 | $1.52 | $3.90 | **$9.28** | $11.23 |
-| Three Shirts | $60 | $35.76 | $5.19 | $2.04 | $5.20 | **$11.81** | $14.41 |
+| One Shirt | $22 | $11.92 | $1.49 | $0.94 | $2.60 | **$5.05** | $6.35 |
+| Two Shirts | $42 | $23.84 | $2.98 | $1.52 | $3.90 | **$9.76** | $11.71 |
+| Three Shirts | $60 | $35.76 | $4.47 | $2.04 | $5.20 | **$12.53** | $15.13 |
 
-For comparison, one ordinary $24 sale leaves CultRemix about $10.78 (85% of $11.51 plus the allowance), or $10.21 when an affiliate brought the buyer. So a club shirt earns CultRemix about half of a normal sale. What it buys: predictable monthly revenue, a reason to come back every month, members who become creators, and expired passes (pure margin). Extra shirts beyond the plan sell at full price.
+For comparison, one ordinary $24 sale leaves CultRemix about $9.42 (85% of $9.91 plus the $1 allowance), or $8.92 when an affiliate brought the buyer (corrected December 9: the allowance comes out before shares). So a club shirt earns CultRemix about half of a normal sale. What it buys: predictable monthly revenue, a reason to come back every month, members who become creators, and expired passes (pure margin). Extra shirts beyond the plan sell at full price.
 
 A 2XL adds $2 of Printful cost per shirt; a member who picks a hoodie pays the difference, so it doesn't change the table.
 
