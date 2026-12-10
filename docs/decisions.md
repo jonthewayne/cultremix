@@ -2,6 +2,18 @@
 
 This is the durable record of agreed product behavior and the architectural constraints it creates. Read it before changing economics, brand agreements, remixing, or lineage. Implementation plans belong in `docs/plans/`; this file records what they must deliver and why. Add dated decisions here, and explicitly supersede an entry when the direction changes.
 
+## 2026-12-09: Creators get half; brands are funded half by creators, half by CultRemix
+
+**Status: agreed, not built.** Ships as economics v7 (registered on Monad after v5 and v6). Supersedes the 15% creator pool and the brand-controlled creator portion (2026-10-15, below) for sales under v7; earlier sales keep the rules they were recorded under.
+
+- **Creators get half.** After protected costs (Printful, card fee, shipping shortfall, the running allowance), the creator pool is 50% of what's left; CultRemix keeps 50% plus the allowance. The lineage table splits the pool among the people behind a design as before.
+- **A brand is treated like a creator, and both sides chip in.** A brand's share (default 25% of what's left, set per brand by CultRemix) comes half from the creators' half and half from CultRemix's. At 25%: creators 37.5%, brand 25%, CultRemix 37.5%. Reasoning: a brand's promotion sells more for both creators and CultRemix, so both fund it.
+- **Creators never drop below 25%.** A brand deal above 25% takes the rest from CultRemix's side.
+- **Up front and clear.** A design in a brand's family says, before anyone remixes it, that the brand shares in each sale and what the creators' share is. The brand's own rate stays private (2026-10-15 confidentiality still applies). When the brand made the original, it also gets the creator share for it.
+- **Affiliates** still come from CultRemix's side (5% of what's left).
+- **Example**, a $24 Bella+Canvas 3001 tee: $9.91 left after Printful $11.92, card fee $1.17, and the $1 allowance. Normal sale: creators $4.96, CultRemix $5.95. With a brand at 25%: creators $3.72, brand $2.48, CultRemix $4.72 ($4.22 with an affiliate).
+- **Open:** raising the running allowance from $1 to $1.50 to cover the free credits that come with every shirt.
+
 ## 2026-10-29: Official description of CultRemix
 
 **Status: agreed.** Jon set the official wording for what CultRemix is and why it exists. It lives in [positioning.md](positioning.md). Use it for the site, pitches, applications, and bios, and cut shorter versions from it rather than writing new ones.
@@ -38,7 +50,7 @@ Percentages of the remainder pay different dollar amounts than the same percenta
 
 ## 2026-10-15: A brand controls the creator portion of its allocation
 
-**Status: agreed and built.** v4 has the combined brand-and-creator allocation and the brand-controlled creator share; v6 applies them to the amount after protected costs, and the brand page states each percentage's basis.
+**Status: built (v4-v6); superseded for v7 by 2026-12-09 (creators get half; brands funded half by each side).** v4 has the combined brand-and-creator allocation and the brand-controlled creator share; v6 applies them to the amount after protected costs, and the brand page states each percentage's basis.
 
 - CultRemix negotiates and sets the brand's total allocation. Brand status is granted by admins; it is not an automatic member entitlement. A brand cannot increase its own allocation.
 - The brand chooses how much of that allocation goes to the creator pool, up to the total allocation.
