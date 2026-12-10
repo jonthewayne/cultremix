@@ -68,6 +68,17 @@ On any design page, beside Buy: **Make it yours**. The buyer picks product, size
 
 Fulfillment already holds orders that need attention, so the new part is a "waiting for the buyer's version" hold and the 14-day fallback.
 
+### Update, December 9: every shirt comes with credits
+
+Jon's refinement: every shirt purchase includes credits (about 10, roughly 65 cents of image cost if all are used), so every buyer is invited in, whether they keep the design as it is or make it their own.
+
+- **Buy as is** stays the common path: a normal checkout with tax and shipping, it ships right away, and the credits land in the buyer's account.
+- **Make it yours** is the same checkout with "hold it so I can customize it first" ticked. Tax and shipping are paid then, to the address given then; the order waits until the buyer publishes or keeps their version. The buyer can change the address before it ships.
+- **How long it waits:** generous, 60 days, with reminders; after that the version they bought ships. Without a limit, held orders pile up, addresses go stale, and Printful's price can rise past what was charged.
+- **Upgrades while customizing** (back print, hoodie): the buyer pays the difference plus its tax.
+
+This differs from a club pass (parked): a club plan is taxed when it bills, and shipping is paid later per order, so one to three passes can go in one shipment. A Make it yours purchase is one shirt, already taxed and shipped-for, to one address.
+
 ## Sales tax
 
 Not legal advice; confirm with the accountant, who is already on the list for payouts.
