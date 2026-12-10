@@ -22,7 +22,7 @@ Updated November 11, 2026. Jon lifted the judging freeze today. CultRemix works 
 - **Phrase credits that pay**, phrases as tracked content, and creator codes (in the live sessions plan).
 - A **heavyweight tee** (Comfort Colors 1717) and other products once the hoodie sells.
 - **Fine-art portraits** (a pet or family portrait in a style, sold as posters, canvas, and cards) as a possible side business on the same studio and print pipeline. Notes in [products everywhere](plans/2026-11-30-products-everywhere.md#business-note-fine-art-portraits).
-- **Shirt Club (parked) and "buy it, make it yours"**: monthly plans with one to three shirt passes plus credits, and buying a design's shirt before remixing it. Both run on one prepaid shirt pass. See [the shirt club plan](plans/2026-12-05-shirt-club.md).
+- **Shirt Club (for launch, store-credit design) and "buy it, make it yours"**: monthly plans with one to three shirt passes plus credits, and buying a design's shirt before remixing it. Both run on one prepaid shirt pass. See [the shirt club plan](plans/2026-12-05-shirt-club.md).
 - **Family remix templates** (Santa, Mrs. Claus, and any number of elves) polished as a seasonal feature.
 - **More image models** for the owner to compare (the studio's admin model picker), and per-member ChatGPT connections (V1 R30–R32).
 - **Printify comparison** with real order costs; Printful stays the printer until then.
