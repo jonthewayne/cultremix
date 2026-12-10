@@ -7,8 +7,8 @@ const rows = readFileSync('/Users/starborn/Projects/CultRemix/.tmp/userImages.js
 const photo = rows.find((r) => r.kind === 'photo');
 const style = rows.find((r) => r.kind === 'art');
 const SUN = 'openai/gpt-image-2.5-sunburst';
-const photoBytes = readFileSync('/Users/starborn/cultremix-imagecheck/out/person.png');
-const styleBytes = readFileSync('/Users/starborn/cultremix-imagecheck/out/style70s.png');
+const photoBytes = readFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/person.png');
+const styleBytes = readFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/style70s.png');
 const text = studioPrompt({
   layout: 'single',
   instruction: 'Reimagine image 1 in this style',
@@ -19,5 +19,5 @@ const text = studioPrompt({
   styles: [{ attachment: 2, weight: 100 }],
 });
 const name = process.env.GRID_JOB as string;
-writeFileSync('/Users/starborn/cultremix-imagecheck/out/' + name + '-prompt.txt', text);
+writeFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/' + name + '-prompt.txt', text);
 await runOne(name, SUN, { images: [photoBytes, styleBytes], text }, '1024x1536', true, { quality: 'medium' });

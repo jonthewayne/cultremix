@@ -5,11 +5,11 @@ import { GRID_RULES, withoutWords } from '/Users/starborn/Projects/CultRemix/con
 // Slider-driven style mix: every source has a 0-10 value; shares come from the values.
 // GRID_JOB=<mix-80-20|mix-3way> bun --env-file=... mix.ts
 const SUN = 'openai/gpt-image-2.5-sunburst';
-const ref = readFileSync('/Users/starborn/cultremix-imagecheck/out/ref-growslow-1024.png');
+const ref = readFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/ref-growslow-1024.png');
 type Source = { name: string; value: number; notes: string; traits: Array<string> };
 const growSlow: Omit<Source, 'value'> = {
   name: 'Image 1',
-  notes: withoutWords(readFileSync('/Users/starborn/cultremix-imagecheck/out/style/w-grow.txt', 'utf8')) as string,
+  notes: withoutWords(readFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/style/w-grow.txt', 'utf8')) as string,
   traits: ['huge warped cream bubble lettering with layered multicolor outlines', 'heavy dark contours with fine engraved line detail and stippling', 'a dense oval arrangement framed by curling psychedelic shapes and four-point stars'],
 };
 const glitter: Omit<Source, 'value'> = {

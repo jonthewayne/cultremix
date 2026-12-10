@@ -11,7 +11,7 @@ Branch `codex/budget` (worktree `CultRemix-wt/budget`), on top of `08b5d1b`. Not
   - The Convex typecheck inside `bun run typecheck` is skipped because `CONVEX_DEPLOYMENT` is unset.
 - **Real per-call costs reported by the gateway: none.**
   - No key was authorized for a live check, so no gateway call was made from this branch.
-  - The `~/cultremix-imagecheck` logs cut the cost string short, so no `providerMetadata.gateway.cost` value has been captured yet.
+  - The `~/Projects/CultRemix/_local/archive/imagecheck` logs cut the cost string short, so no `providerMetadata.gateway.cost` value has been captured yet.
   - The prices below are the README's billed amounts from the gateway's per-generation records (2026-09-29 to 2026-10-02), not values read from `providerMetadata`.
   - The first production calls will show whether `gateway.cost` arrives. The admin card counts calls settled at the reported cost and calls settled at the worst case.
 

@@ -24,7 +24,7 @@ About 1:55 at a natural pace (about 300 words). If it runs long, cut the Picasso
 
 ## Demo (about 1:39): the motion video, "Everything Is a Remix"
 
-Built in Remotion (~/Projects/CultRemix-video) from real screens and designs on cultremix.com, cut to a 120 BPM beat (a beat is 15 frames). Text on screen carries the story; no voice-over. 1920 x 1080, 30 fps. Render: bunx remotion render src/index.ts Demo out/cultremix-demo.mp4.
+Built in Remotion (~/Projects/CultRemix/_local/archive/video) from real screens and designs on cultremix.com, cut to a 120 BPM beat (a beat is 15 frames). Text on screen carries the story; no voice-over. 1920 x 1080, 30 fps. Render: bunx remotion render src/index.ts Demo out/cultremix-demo.mp4.
 
 | # | Time | Scene | On screen |
 | --- | --- | --- | --- |
@@ -74,4 +74,4 @@ Recording notes:
 
 `bun run clips -- --base https://cultremix.com` records six short tours of the live site as MP4s, ready for any editor: the home feed, a remix's page (its CR number, what a remix can change, who shares in a sale, and its fingerprint), that remix's family tree, its creator's profile, /onchain, and /how-it-works. Each is 6 to 13 seconds, scrolled smoothly at 30 frames a second, with every frame a sharp screenshot (1170 x 2532 at phone size; `--size laptop` gives 2560 x 1600). It's signed out and free: it never makes or publishes anything, and it picks the pages itself. `--only home,work` records some; `--list` names them.
 
-Clips go to `~/cultremix-clips/<date>-<host>/` on mighteous, which the daily-driver Mac reads through the home folder's file share. Record them on cultremix.com after the production deploy and the launch set: dev's pages say Testnet. Each clip takes one to two minutes to record. It needs an ffmpeg with H.264 (`FFMPEG`, `~/.cache/cultremix-tools/ffmpeg`, or one on the PATH); with only Playwright's, the clips come out as WebM.
+Clips go to `~/Projects/CultRemix/_local/clips/<date>-<host>/` on mighteous, which the daily-driver Mac reads through the home folder's file share. Record them on cultremix.com after the production deploy and the launch set: dev's pages say Testnet. Each clip takes one to two minutes to record. It needs an ffmpeg with H.264 (`FFMPEG`, `~/.cache/cultremix-tools/ffmpeg`, or one on the PATH); with only Playwright's, the clips come out as WebM.

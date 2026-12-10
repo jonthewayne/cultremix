@@ -16,3 +16,7 @@ judges.txt
 
 # QA evidence that shows an email, admin pages, earnings or settings
 docs/hackathon/qa/_private/
+
+# Local-only files kept beside the code: production backups (member data), recorded clips,
+# demo seeds, and archived hackathon scratch projects. Never committed.
+_local

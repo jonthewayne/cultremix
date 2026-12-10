@@ -12,7 +12,7 @@ Scripts that read saved notes expect a suite run's `notes/` folder; `bun run tes
 
 ## September 30 to October 2
 
-These ran in `~/cultremix-imagecheck`, a scratch Bun project with its own `package.json`, before the studio's prompt code was shared with tests. Several start with a run line such as `GRID_JOB=<name> bun --env-file=… <script>`.
+These ran in `~/Projects/CultRemix/_local/archive/imagecheck`, a scratch Bun project with its own `package.json`, before the studio's prompt code was shared with tests. Several start with a run line such as `GRID_JOB=<name> bun --env-file=… <script>`.
 
 | Script | What it tested |
 |---|---|

@@ -23,7 +23,7 @@ const text = studioPrompt({
   ],
   styles: [],
 });
-writeFileSync('/Users/starborn/cultremix-imagecheck/out/notes-' + variant + '-prompt.txt', text);
+writeFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/notes-' + variant + '-prompt.txt', text);
 await Promise.all([1, 2, 3, 4].map((i) =>
   runOne('notes-' + variant + '-' + i, SUN, { images: [photoBytes, styleBytes], text }, '1024x1536', true, { quality: 'medium' }),
 ));

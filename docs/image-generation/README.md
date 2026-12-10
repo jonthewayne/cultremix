@@ -1,6 +1,6 @@
 # Image generation
 
-How CultRemix makes designs, what each call costs, and how the pieces fit: the studio's images and style mixer, the notes written for every image, the four-up grid, upscaling for print, and what the printers need. Measured on the gateway between 2026-09-29 and 2026-09-30; the scripts live in `~/cultremix-imagecheck/` on mighteous.
+How CultRemix makes designs, what each call costs, and how the pieces fit: the studio's images and style mixer, the notes written for every image, the four-up grid, upscaling for print, and what the printers need. Measured on the gateway between 2026-09-29 and 2026-09-30; the scripts live in `~/Projects/CultRemix/_local/archive/imagecheck/` on mighteous.
 
 The history behind the studio's style handling, with every style test in date order, the ways of mixing styles we compared, and what's still open, is in [Styles and mixing](style-mixing.md).
 

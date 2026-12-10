@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "cultremix-www-redirect",
+  "main": "index.js",
+  "compatibility_date": "2026-05-19",
+  "workers_dev": false,
+  "routes": [{ "pattern": "www.cultremix.com", "custom_domain": true }]
+}

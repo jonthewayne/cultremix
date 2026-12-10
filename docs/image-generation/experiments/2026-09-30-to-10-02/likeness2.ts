@@ -6,7 +6,7 @@ import { STYLE_NOTES_PROMPT, parseStyleNotes, studioPrompt } from '/Users/starbo
 
 // Likeness wording test (2026-10-02): which "Keep" wording keeps a person recognizable while a
 // style restyles them? bun --env-file=... likeness2.ts style | run <style> <wording>
-const OUT = '/Users/starborn/cultremix-imagecheck/out';
+const OUT = '/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out';
 const SUN = 'openai/gpt-image-2.5-sunburst';
 const FLARE = 'openai/gpt-image-2.5-flare';
 mkdirSync(OUT + '/lk', { recursive: true });

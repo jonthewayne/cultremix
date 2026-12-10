@@ -12,7 +12,7 @@
 // Signed out, read-only, and free: it never generates or publishes anything. It needs agent-browser
 // and an ffmpeg with libx264 (FFMPEG, ~/.cache/cultremix-tools/ffmpeg, or ffmpeg on PATH); Playwright's
 // bundled ffmpeg has no H.264, so with it the clips come out as WebM. Clips go to
-// ~/cultremix-clips/<date>-<host>/ unless --out says otherwise.
+// ~/Projects/CultRemix/_local/clips/<date>-<host>/ unless --out says otherwise.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -99,7 +99,7 @@ if (argv.includes("--list")) {
 
 const session = "cultremix-clips-" + size.name;
 const day = new Date().toISOString().slice(0, 10);
-const out = flag("--out") ?? join(homedir(), "cultremix-clips", day + "-" + new URL(base).host.replace(/[^a-z0-9.-]/giu, "_"));
+const out = flag("--out") ?? join(homedir(), "Projects", "CultRemix", "_local", "clips", day + "-" + new URL(base).host.replace(/[^a-z0-9.-]/giu, "_"));
 mkdirSync(out, { recursive: true });
 
 function ffmpegPath() {

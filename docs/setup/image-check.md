@@ -1,6 +1,6 @@
 # Image check (O2), 2026-09-29
 
-Every call works through the Vercel AI Gateway with AI SDK 7 `generateImage` (`ai@7.0.122`, `@ai-sdk/gateway@4.0.100`), `maxRetries: 0`, a 240 s timeout. Run from `~/cultremix-imagecheck/check.ts` on mighteous at 3:08 p.m.; images in `~/cultremix-imagecheck/out/`.
+Every call works through the Vercel AI Gateway with AI SDK 7 `generateImage` (`ai@7.0.122`, `@ai-sdk/gateway@4.0.100`), `maxRetries: 0`, a 240 s timeout. Run from `~/Projects/CultRemix/_local/archive/imagecheck/check.ts` on mighteous at 3:08 p.m.; images in `~/Projects/CultRemix/_local/archive/imagecheck/out/`.
 
 | Call | Model | Input | Size | Background | Time | Result |
 |---|---|---|---|---|---|---|

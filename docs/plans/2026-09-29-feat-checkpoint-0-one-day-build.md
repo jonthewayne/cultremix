@@ -255,7 +255,7 @@ flowchart LR
 | Role | Model | Pool | How it runs | Effort |
 |---|---|---|---|---|
 | Build owner | Sonnet 5.5 (`anthropic/claude-sonnet-5-5`, verified 12:00) | Claude subscription | One interactive Codex thread in `/Users/starborn/Projects/CultRemix` | high |
-| Ops lane | GPT-5.6 Sol | Codex subscription | A second interactive Codex thread in the same repo: accounts and keys, gate G1, the prompt pack, seed images. It writes only `docs/setup/*`, `~/.config/cultremix/*`, `~/cultremix-seed/`, and scratch folders outside the repo; it never edits app code, installs into the repo, commits, or deploys | high |
+| Ops lane | GPT-5.6 Sol | Codex subscription | A second interactive Codex thread in the same repo: accounts and keys, gate G1, the prompt pack, seed images. It writes only `docs/setup/*`, `~/.config/cultremix/*`, `~/Projects/CultRemix/_local/seed/`, and scratch folders outside the repo; it never edits app code, installs into the repo, commits, or deploys | high |
 | Workers W1–W3 (≤3 at once) | DeepSeek V4.1 Flash | Devin first, then OpenCode Go | `codex exec -C /Users/starborn/Projects/CultRemix -m devin/deepseek-v4-1-flash -c model_reasoning_effort=max --sandbox workspace-write --json "<work order>" < /dev/null` (OpenCode Go: `-m opencode-go/deepseek-v4.1-flash`) | max |
 | Designer | Jon in MagicPath | none | separate thread or the MagicPath app, from "Page specs" | — |
 | Reviewer | GPT-6 Astra | Codex subscription | `codex exec --sandbox read-only` at checkpoint 2 | high |
@@ -387,7 +387,7 @@ Unit IDs are this plan's (C1–C15); each names the V1 units it seeds. **Depends
 **Goal:** The ops lane's curated images become eight families of published works with shoots on production (and on the acceptance setup for tests).
 **Files:** `scripts/seed/import.ts`, `convex/seed.ts` (internal functions; in production only while `ALLOW_SEED=true` is set for the import, then unset), `seed/manifest.json`.
 **Depends on:** C10, C11.
-**Approach:** images stay in `~/cultremix-seed/`; the manifest gives each work's words, style, kind, parent, creator, colors, and shoot photos; the importer writes R2 objects and rows through internal mutations keyed by seed ID. In production every seed work is by CuriousEntity, or by the real accounts of people Jon invites; no made-up members. On the acceptance setup two seed members stand in. Production's `publishing` stays off until the import finishes, so 101-001 is CuriousEntity's first original.
+**Approach:** images stay in `~/Projects/CultRemix/_local/seed/`; the manifest gives each work's words, style, kind, parent, creator, colors, and shoot photos; the importer writes R2 objects and rows through internal mutations keyed by seed ID. In production every seed work is by CuriousEntity, or by the real accounts of people Jon invites; no made-up members. On the acceptance setup two seed members stand in. Production's `publishing` stays off until the import finishes, so 101-001 is CuriousEntity's first original.
 **Test scenarios:** rerun is a no-op; refused in production without `ALLOW_SEED=true`; imported works satisfy the fingerprint check.
 
 ### C15 — Production launch and demo (owner, 5:15–6:00)
@@ -520,7 +520,7 @@ Never cut: sign-in and onboarding, credits and budget, create/favorite/viewer, r
 |---|---|---|---|
 | 1 | Image test in a scratch folder outside the repo for gate G1, written to `docs/setup/image-test-2026-09-28.md` | ops lane | needs `~/.config/cultremix/gateway.env` from Jon; due 1:20 |
 | 2 | Prompt pack: create, branch, remix, fork templates; six worlds with keywords and casting lines, in `docs/setup/prompt-pack.md` | ops lane | after 1; due 2:00 |
-| 3 | Seed images for eight families and their shoots in `~/cultremix-seed/`, with the manifest C14 reads | ops lane | after 2; due 3:40 |
+| 3 | Seed images for eight families and their shoots in `~/Projects/CultRemix/_local/seed/`, with the manifest C14 reads | ops lane | after 2; due 3:40 |
 | 4 | Updated starter with email sign-in (gate G3) | starter thread | done: `4b5d609` |
 | 5 | Convex login on mighteous; project `cultremix` in team `curiousentity` | planning thread | done 12:13: `cultremix`, dev deployment `vibrant-rook-798`; its production deployment, created by the first `bunx convex deploy`, serves cultremix.com; in C1 choose the existing project |
 | 6 | The rest of G2a and G2b: Resend key and domain, `FIRST_SUPER_ADMIN_EMAIL`, Cloudflare zone and Worker access, R2 buckets, CORS, and keys, media DNS, the dev deployment's deploy key for `bun run test:convex` in `~/.config/cultremix/dev.env`; recorded without secrets in `docs/setup/accounts.md` | ops lane with Jon | G2a by 12:30, G2b by 1:20 |
@@ -568,7 +568,7 @@ Never cut: sign-in and onboarding, credits and budget, create/favorite/viewer, r
 
 **Ops thread (GPT-5.6 Sol, high), at 12:30:**
 
-> You are the ops lane for CultRemix Checkpoint 0. Read `docs/plans/2026-09-29-feat-checkpoint-0-one-day-build.md`: "Operating model", "Go/no-go gates", "Prep (ops lane)", KTD-B, KTD-C, KTD-D, KTD-M, C4, C11, C14, and "Page specs". Work the Prep table in order and on its due times: the rest of G2a now, gate G1's image test by 1:20, G2b's accounts by 1:20, the prompt pack by 2:00, seed images by 3:40. Ask Jon for each key or dashboard step you cannot do yourself, one clear step at a time. Keep secrets only in `~/.config/cultremix/*.env` (mode 600) and never print them; record everything else in `docs/setup/accounts.md`, with a status line each time a gate passes so the build owner can read it. You write only `docs/setup/*`, `~/.config/cultremix/*`, `~/cultremix-seed/`, and scratch folders outside the repo: no app code, no installs into the repo, no commits, no deploys. The build owner commits your docs.
+> You are the ops lane for CultRemix Checkpoint 0. Read `docs/plans/2026-09-29-feat-checkpoint-0-one-day-build.md`: "Operating model", "Go/no-go gates", "Prep (ops lane)", KTD-B, KTD-C, KTD-D, KTD-M, C4, C11, C14, and "Page specs". Work the Prep table in order and on its due times: the rest of G2a now, gate G1's image test by 1:20, G2b's accounts by 1:20, the prompt pack by 2:00, seed images by 3:40. Ask Jon for each key or dashboard step you cannot do yourself, one clear step at a time. Keep secrets only in `~/.config/cultremix/*.env` (mode 600) and never print them; record everything else in `docs/setup/accounts.md`, with a status line each time a gate passes so the build owner can read it. You write only `docs/setup/*`, `~/.config/cultremix/*`, `~/Projects/CultRemix/_local/seed/`, and scratch folders outside the repo: no app code, no installs into the repo, no commits, no deploys. The build owner commits your docs.
 
 **Design thread (MagicPath), now:**
 

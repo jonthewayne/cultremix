@@ -4,8 +4,8 @@ import { GRID_RULES, withoutWords } from '/Users/starborn/Projects/CultRemix/con
 
 // Style blend test: GRID_JOB=<blend-80|blend-50|blend-20> bun --env-file=... blend.ts
 const SUN = 'openai/gpt-image-2.5-sunburst';
-const ref = readFileSync('/Users/starborn/cultremix-imagecheck/out/ref-growslow-1024.png');
-const notesA = withoutWords(readFileSync('/Users/starborn/cultremix-imagecheck/out/style/w-grow.txt', 'utf8'));
+const ref = readFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/ref-growslow-1024.png');
+const notesA = withoutWords(readFileSync('/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/style/w-grow.txt', 'utf8'));
 const A_TRAITS = [
   'huge warped cream bubble lettering with layered multicolor outlines',
   'heavy dark contours with fine engraved line detail and stippling',

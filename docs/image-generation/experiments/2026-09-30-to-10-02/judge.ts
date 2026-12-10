@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 
 // Scores each likeness-test design: bun --env-file=... judge.ts
-const O = '/Users/starborn/cultremix-imagecheck/out/';
+const O = '/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/';
 const small = async (f: string) => sharp(readFileSync(f)).flatten({ background: '#f4f1ea' }).resize(768, 768, { fit: 'inside' }).png().toBuffer();
 const photo = await small(O + 'person.png');
 const refs: Record<string, Buffer> = { '70s': await small(O + 'style70s.png'), pop: await small(O + 'stylePop.png') };

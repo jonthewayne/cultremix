@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } fr
 
 // How many images can one Sunburst call take, and does each still come through?
 // bun --env-file=... imgcount.ts prep | run <n> | judge <n>
-const O = '/Users/starborn/cultremix-imagecheck/out/';
+const O = '/Users/starborn/Projects/CultRemix/_local/archive/imagecheck/out/';
 mkdirSync(O + 'count', { recursive: true });
 const SUN = 'openai/gpt-image-2.5-sunburst';
 const FLARE = 'openai/gpt-image-2.5-flare';

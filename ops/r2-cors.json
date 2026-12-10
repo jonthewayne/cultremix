@@ -1,0 +1,27 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": [
+          "https://mighteous.tailb6e2ea.ts.net:3000",
+          "https://mighteous.tailb6e2ea.ts.net:3001",
+          "http://localhost:3000",
+          "https://cultremix-prod.jonthewayne.workers.dev",
+          "https://cultremix.com",
+          "https://www.cultremix.com"
+        ],
+        "methods": [
+          "GET",
+          "PUT"
+        ],
+        "headers": [
+          "Content-Type"
+        ]
+      },
+      "exposeHeaders": [
+        "ETag"
+      ],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}
