@@ -1,6 +1,6 @@
 # Shirt Club and "buy it, make it yours"
 
-Status: parked as a possible idea (Jon, December 9, 2026): the subscription adds too many moving parts for now. Nothing here is built. Numbers come from Printful's order estimate on December 5, 2026 (Bella+Canvas 3001, size M, US) and economics v6.
+Status: back on for launch (Jon, December 9, 2026), using the simpler store-credit design below. Nothing here is built. Numbers come from Printful's order estimate on December 5, 2026 (Bella+Canvas 3001, size M, US) and economics v6.
 
 ## The one idea underneath both
 
@@ -10,6 +10,17 @@ A **shirt pass**: a prepaid right to one standard tee, tied to a member's accoun
 - **Buy it, make it yours**: buying a design's shirt before customizing it gives a pass held for that design's family, plus credits to remix it.
 
 Building the pass once serves both.
+
+## Simpler design: passes as Shopify store credit (December 9)
+
+Instead of custom passes and per-pass discounts, each billing adds the plan's shirts to the member's Shopify store credit at the standard price ($24 a shirt), with an expiry date (one month's carryover), plus generation credits in CultRemix. The member shops normally and pays with store credit at checkout.
+
+- **Tax:** store credit is a form of payment, so the shirt is taxed when it's ordered, like any sale, and the plan billing isn't taxed as goods. Shopify Tax does it automatically. (Accountant to confirm the plan billing's treatment, including the credits part.)
+- **Shipping:** paid at each order; one to three shirts in one order ship together.
+- **Creators** are paid exactly as on any $24 sale: the order's price is $24 whatever paid for it. No new economics version. CultRemix absorbs the gap between $24 and the plan price.
+- **Upgrades** (back print, hoodie, a pricier product): the member pays the difference with a card.
+- **Unused credit** expires after the carryover month; the Shopify credit's own expiry date does it.
+- **What's built:** plan products with Shopify Subscriptions selling plans; a webhook on each successful billing that adds store credit (Admin API) and CultRemix credits, and stops on cancel or failed payment; a Club page and the member's balance on their account page. Affiliates earn nothing on store-credit orders.
 
 ## Shirt Club
 
