@@ -1,0 +1,39 @@
+{
+  "title": "How creators get paid v3: figures match the v7 code",
+  "kind": "design",
+  "source": "CultRemix Designer",
+  "created": "2026-12-17T20:40:46-08:00",
+  "status": "new",
+  "items": [
+    {
+      "file": "01-m0-board.png",
+      "caption": "All four frames",
+      "bytes": 432350
+    },
+    {
+      "file": "02-m1-page-desktop.png",
+      "caption": "Page: creators 4.95, CultRemix 4.96; remix examples re-split to 4.95; brand example 3.72 / 2.47 / 3.72",
+      "bytes": 398064
+    },
+    {
+      "file": "03-m2-page-mobile.png",
+      "caption": "Page, mobile",
+      "bytes": 302230
+    },
+    {
+      "file": "04-m3-panel-normal.png",
+      "caption": "Work page panel, 4.95 to the creator",
+      "bytes": 283985
+    },
+    {
+      "file": "05-m4-panel-brand.png",
+      "caption": "Brand family panel, unchanged totals",
+      "bytes": 345391
+    },
+    {
+      "file": "06-c1-club-desktop.png",
+      "caption": "Club page: club shirts pay creators 4.95",
+      "bytes": 487821
+    }
+  ]
+}
