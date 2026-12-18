@@ -1,0 +1,34 @@
+{
+  "title": "How creators get paid (v7)",
+  "kind": "design",
+  "source": "CultRemix Designer",
+  "created": "2026-12-17T19:54:19-08:00",
+  "status": "new",
+  "items": [
+    {
+      "file": "01-b2-0-board.png",
+      "caption": "All four frames",
+      "bytes": 431566
+    },
+    {
+      "file": "02-b2-1-page-desktop.png",
+      "caption": "Page, desktop: a 24 dollar tee to the cent, remixes, brands, the fine print",
+      "bytes": 394659
+    },
+    {
+      "file": "03-b2-2-page-mobile.png",
+      "caption": "Page, mobile top",
+      "bytes": 302510
+    },
+    {
+      "file": "04-b2-3-panel-normal.png",
+      "caption": "Work page panel in dollars, replacing percentages",
+      "bytes": 284209
+    },
+    {
+      "file": "05-b2-4-panel-brand.png",
+      "caption": "Brand family: the brand share shown before you remix",
+      "bytes": 368224
+    }
+  ]
+}

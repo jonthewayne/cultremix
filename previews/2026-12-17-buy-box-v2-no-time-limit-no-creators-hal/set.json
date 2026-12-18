@@ -1,0 +1,39 @@
+{
+  "title": "Buy box v2: no time limit, no creators-half line",
+  "kind": "design",
+  "source": "CultRemix Designer",
+  "created": "2026-12-17T19:54:17-08:00",
+  "status": "new",
+  "items": [
+    {
+      "file": "01-b1-0-board.png",
+      "caption": "All five frames",
+      "bytes": 255586
+    },
+    {
+      "file": "02-b1-1.png",
+      "caption": "Desktop, Buy this version",
+      "bytes": 268589
+    },
+    {
+      "file": "03-b1-2.png",
+      "caption": "Desktop, Remix it first: your shirt waits for your version, we'll remind you",
+      "bytes": 273896
+    },
+    {
+      "file": "04-b1-3.png",
+      "caption": "Mobile 390, Remix it first",
+      "bytes": 251870
+    },
+    {
+      "file": "05-b1-4.png",
+      "caption": "Cart line held for a remix",
+      "bytes": 303854
+    },
+    {
+      "file": "06-b1-5.png",
+      "caption": "After checkout: no rush, we'll remind you",
+      "bytes": 378695
+    }
+  ]
+}

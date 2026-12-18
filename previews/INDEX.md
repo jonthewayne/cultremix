@@ -2,4 +2,6 @@
 
 Working material from threads, newest first. Add sets with `mega previews add`; do not edit by hand.
 
+- 2026-12-17 [How creators get paid (v7)](2026-12-17-how-creators-get-paid-v7/) · design · 5 items · new
+- 2026-12-17 [Buy box v2: no time limit, no creators-half line](2026-12-17-buy-box-v2-no-time-limit-no-creators-hal/) · design · 6 items · new
 - 2026-12-17 [Buy box: buy this version or remix it first](2026-12-17-buy-box-buy-this-version-or-remix-it-fir/) · design · 6 items · new
