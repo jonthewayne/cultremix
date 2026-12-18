@@ -187,6 +187,8 @@ export default defineSchema({
     verifiedAtMs: v.optional(v.number()),
     otpCode: v.optional(v.string()),
     failureReason: v.optional(v.string()),
+    // No longer written or read: the cross-device magic-link path was removed (December 17, 2026)
+    // because it could hand a stranger a sign-in link. Kept so older rows still validate.
     crossDeviceMagicLinkUrl: v.optional(v.string()),
   })
     .index("by_phone_and_status", ["phone", "status"])

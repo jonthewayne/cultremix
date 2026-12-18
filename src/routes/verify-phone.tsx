@@ -42,9 +42,6 @@ function VerifyPhonePage() {
       { attemptId: attemptId as Id<"phoneVerificationAttempts"> },
       (result) => {
         expiresAtRef.current = result?.expiresAtMs ?? null;
-        if (result?.status === "verified" && result.crossDeviceMagicLinkUrl) {
-          window.location.assign(result.crossDeviceMagicLinkUrl);
-        }
         if (result?.status === "failed") {
           setError(
             result.failureReason === "opted_out"

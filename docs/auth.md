@@ -4,7 +4,7 @@
 
 - `convex/auth.ts`: Better Auth setup, Convex adapter, plugins, triggers, feature flags.
 - `convex/authVerification.ts`: email OTP and magic-link attempt tracking.
-- `convex/phoneVerification.ts`: phone attempt tracking, unique tap codes, cross-device handoff.
+- `convex/phoneVerification.ts`: phone attempt tracking and unique tap codes. Phone sign-in finishes on the device that asked for the code; the starter's cross-device magic-link handoff was removed because it could hand a stranger a sign-in link (see `docs/starter-improvements.md`, 2026-12-17).
 - `convex/email.ts`: Resend and console email provider seam.
 - `convex/sms.ts`: Telnyx and console SMS provider seam.
 - `src/lib/auth-client.ts`: Better Auth browser client.

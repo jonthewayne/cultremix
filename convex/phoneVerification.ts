@@ -62,7 +62,6 @@ export const getPhoneAuthAttemptStatus = query({
       ),
       expiresAtMs: v.number(),
       verifiedAtMs: v.optional(v.number()),
-      crossDeviceMagicLinkUrl: v.optional(v.string()),
       failureReason: v.optional(v.string()),
     }),
   ),
@@ -77,10 +76,6 @@ export const getPhoneAuthAttemptStatus = query({
       status: attempt.status,
       expiresAtMs: attempt.expiresAtMs,
       verifiedAtMs: attempt.verifiedAtMs,
-      crossDeviceMagicLinkUrl:
-        attempt.status === "verified"
-          ? attempt.crossDeviceMagicLinkUrl
-          : undefined,
       failureReason:
         attempt.status === "failed" ? attempt.failureReason : undefined,
     };
@@ -175,28 +170,6 @@ export const verifyAndConsumeOtp = internalMutation({
 
     await ctx.db.patch("phoneVerificationAttempts", attempt._id, { status: "consumed" });
     return true;
-  },
-});
-
-export const storeCrossDeviceMagicLink = internalMutation({
-  args: {
-    attemptId: v.id("phoneVerificationAttempts"),
-    url: v.string(),
-  },
-  returns: v.null(),
-  handler: async (ctx, { attemptId, url }) => {
-    const attempt = await ctx.db.get("phoneVerificationAttempts", attemptId);
-    if (!attempt) return null;
-    if (attempt.status !== "pending" && attempt.status !== "consumed") {
-      return null;
-    }
-
-    await ctx.db.patch("phoneVerificationAttempts", attemptId, {
-      status: "verified",
-      verifiedAtMs: Date.now(),
-      crossDeviceMagicLinkUrl: url,
-    });
-    return null;
   },
 });
 

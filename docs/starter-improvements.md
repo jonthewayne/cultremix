@@ -52,6 +52,10 @@ agent workflow changes make the starter easier to use.
 - `authVerification.createEmailAuthAttempt` still accepted a `mergeTargetUserId` from the browser and stored it, though nothing read it after the merge flow left the starter. Drop the argument so later code can't trust a member ID the browser chose.
 - typescript-eslint's `no-unnecessary-type-assertion` flags `as Hex` on template strings and `as never` on viem's generic calls, and its automatic fix breaks typecheck there (a template string widens to `string`). Run typecheck after `eslint --fix`, and keep those assertions.
 
+### 2026-12-17
+
+- The starter's cross-device phone handoff let anyone take over an account once phone sign-in was on. Better Auth's `sendMagicLink` kept the link on whatever phone attempt a `crossDevice=true` callback URL named, for any email, and the public `getPhoneAuthAttemptStatus` returned it. Even limited to a verified attempt and the phone's own placeholder email, a stranger could start an attempt for a victim's number and collect the link once the victim typed the code. Nothing in the app produced those links, so the path is gone: the callback branch, `storeCrossDeviceMagicLink`, and the field in the status query. `tests/convex-local/phoneMagicLink.test.ts` posts to the real magic-link endpoint with the Better Auth component registered (`@convex-dev/better-auth/test`).
+
 ## Still Worth Improving
 
 - Consider a `--show-secrets=false` setup mode for teams that prefer external commands to be written to a secure local file instead of printed in the terminal.

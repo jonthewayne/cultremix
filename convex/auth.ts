@@ -118,19 +118,6 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       magicLink({
         expiresIn: 60 * 60 * 24 * 30,
         sendMagicLink: async ({ email, url }) => {
-          const phoneAttemptId = extractPhoneAttemptIdFromMagicLink(url);
-          if (phoneAttemptId) {
-            await safeRun(
-              "magic_link_cross_device",
-              email,
-              (ctx as any).runMutation(
-                internal.phoneVerification.storeCrossDeviceMagicLink,
-                { attemptId: phoneAttemptId, url },
-              ),
-            );
-            return;
-          }
-
           const inviteId = extractInviteIdFromMagicLink(url);
           if (inviteId) {
             try {
@@ -454,22 +441,6 @@ function extractInviteIdFromMagicLink(url: string): Id<"invites"> | null {
     const callbackURL = parsed.searchParams.get("callbackURL") ?? "";
     const match = callbackURL.match(/inviteId=([^&]+)/);
     return match ? (decodeURIComponent(match[1]) as Id<"invites">) : null;
-  } catch {
-    return null;
-  }
-}
-
-function extractPhoneAttemptIdFromMagicLink(
-  url: string,
-): Id<"phoneVerificationAttempts"> | null {
-  try {
-    const parsed = new URL(url);
-    const callbackURL = parsed.searchParams.get("callbackURL") ?? "";
-    if (!callbackURL.includes("crossDevice=true")) return null;
-    const match = callbackURL.match(/phoneAttemptId=([^&]+)/);
-    return match
-      ? (decodeURIComponent(match[1]) as Id<"phoneVerificationAttempts">)
-      : null;
   } catch {
     return null;
   }
