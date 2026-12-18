@@ -73,13 +73,32 @@ export const cultremixTables = {
     ),
     amount: v.number(),
     reason: v.optional(
-      v.union(v.literal("signup"), v.literal("admin"), v.literal("subscription")),
+      v.union(v.literal("signup"), v.literal("admin"), v.literal("subscription"), v.literal("purchase")),
     ),
     note: v.optional(v.string()),
     generationId: v.optional(v.id("generations")),
     // A grid batch is charged and refunded as a whole (convex/lib/studioRules.ts).
     batchId: v.optional(v.id("batches")),
+    // The paid order a "purchase" grant came with (convex/purchaseCredits.ts).
+    orderId: v.optional(v.id("orders")),
   }).index("by_user", ["userId"]),
+
+  // Credits that come with a paid order, one row per order (convex/purchaseCredits.ts). Granted
+  // at once to the member with the buyer's email, or waiting until someone signs up with it.
+  // emailHash is a keyed hash of the buyer's email (no address is kept here), dropped once the
+  // credits are given; a privacy request for the order removes it and voids a waiting grant.
+  purchaseCredits: defineTable({
+    orderId: v.id("orders"),
+    credits: v.number(),
+    status: v.union(v.literal("waiting"), v.literal("granted"), v.literal("void")),
+    emailHash: v.optional(v.string()),
+    userId: v.optional(v.id("users")),
+    grantedAt: v.optional(v.number()),
+    voidedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_emailHash_status", ["emailHash", "status"]),
 
   featureFlags: defineTable({
     key: v.string(),

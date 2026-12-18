@@ -167,6 +167,7 @@ import type * as printTools from "../printTools.js";
 import type * as privacy from "../privacy.js";
 import type * as provenance from "../provenance.js";
 import type * as publish from "../publish.js";
+import type * as purchaseCredits from "../purchaseCredits.js";
 import type * as remixCheck from "../remixCheck.js";
 import type * as remixFields from "../remixFields.js";
 import type * as remixParts from "../remixParts.js";
@@ -369,6 +370,7 @@ declare const fullApi: ApiFromModules<{
   privacy: typeof privacy;
   provenance: typeof provenance;
   publish: typeof publish;
+  purchaseCredits: typeof purchaseCredits;
   remixCheck: typeof remixCheck;
   remixFields: typeof remixFields;
   remixParts: typeof remixParts;

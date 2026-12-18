@@ -46,6 +46,13 @@ async function cartContext(): Promise<CartContext> {
         return null;
       }
     },
+    lookupBuyerEmail: async () => {
+      try {
+        return await fetchAuthQuery(api.purchaseCredits.checkoutEmail, {});
+      } catch {
+        return null;
+      }
+    },
   };
 }
 

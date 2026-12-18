@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { formatPrice } from "../../../shared/config/print-products";
+import { PURCHASE_CREDITS_PER_ITEM } from "../../../shared/config/purchaseCredits";
 import { OnTheShirt } from "./OnTheShirt";
 import { CartDrawer } from "./CartDrawer";
 import { useCart } from "./useCart";
@@ -184,6 +185,10 @@ export function BuyBox({
           {busy ? "Adding…" : variant ? `Add to cart · ${formatPrice(variant.priceCents * quantity)}` : "Pick a size"}
         </button>
         {error && !open && <p className="text-sm font-semibold text-destructive">{error}</p>}
+        <p className="text-sm text-muted-foreground">
+          Each one comes with {PURCHASE_CREDITS_PER_ITEM} free credits to make your own designs. Publish one, and you earn
+          when it sells.
+        </p>
         {count > 0 && (
           <button type="button" onClick={() => setOpen(true)} className="h-11 font-bold underline underline-offset-4">
             View cart ({count})

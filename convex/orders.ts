@@ -28,6 +28,7 @@ import { chosenProducts, offeredShopProducts, placementExtraCents } from "./lib/
 import { configFor, notifyNewSales, orderLedger, syncOrderEarnings } from "./earnings";
 import { retryDelay, shopifyAdminForAction } from "./shopify";
 import { getViewerUser, isOwner } from "./identity";
+import { grantPurchaseCredits } from "./purchaseCredits";
 import type { HydratedOrder, RawOrder } from "./lib/shopify/orderQuery";
 import type { EconomicRole } from "./lib/economics";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -563,6 +564,7 @@ export const applyHydratedOrder = internalMutation({
     }
     freshSales.push(...(await syncOrderEarnings(ctx, orderId)));
     await notifyNewSales(ctx, orderId, freshSales);
+    await grantPurchaseCredits(ctx, orderId, now);
 
     // Before Printful is involved, the order's state follows from the snapshot.
     if (order.printfulOrderId === undefined && (order.fulfillmentState === "waiting" || order.fulfillmentState === "needs_attention")) {

@@ -193,9 +193,9 @@ export function createStorefront(args: { config: StorefrontConfig; buyerIp?: str
       const data = await graphql<{ cart: RawCart | null }>(CART_QUERY, { id });
       return data.cart ? toCartView(data.cart) : null;
     },
-    createCart(lines: Array<CartLineInput>, attributes: Array<{ key: string; value: string }>) {
+    createCart(lines: Array<CartLineInput>, attributes: Array<{ key: string; value: string }>, email: string | null = null) {
       return mutate("cartCreate", CART_CREATE, {
-        input: { lines, attributes, buyerIdentity: { countryCode: "US" } },
+        input: { lines, attributes, buyerIdentity: { countryCode: "US", ...(email ? { email } : {}) } },
       });
     },
     addLines(cartId: string, lines: Array<CartLineInput>) {

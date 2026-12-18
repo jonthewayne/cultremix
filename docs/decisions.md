@@ -2,6 +2,15 @@
 
 This is the durable record of agreed product behavior and the architectural constraints it creates. Read it before changing economics, brand agreements, remixing, or lineage. Implementation plans belong in `docs/plans/`; this file records what they must deliver and why. Add dated decisions here, and explicitly supersede an entry when the direction changes.
 
+## 2026-12-17: Every item bought comes with studio credits
+
+**Status: agreed and built on dev (December 17, 2026); not yet in production.** Each item in a paid order comes with 10 studio credits, so buyers can make their own designs and earn from them. The buy box says so under the add-to-cart button.
+
+- **Who gets them.** The member whose email the order was paid with gets them when Shopify reports it paid. A signed-in member's cart gives Shopify their email, so checkout starts with it filled in. A buyer without an account gets them on signing up with that email; email codes and magic links prove the address, and phone sign-ups (placeholder emails) never match. Held credits never expire.
+- **What counts.** Items linked to a CultRemix design, 10 credits each, on orders paid from December 17, 2026 (older orders synced again get none). Unpaid and cancelled orders give nothing. While a grant waits, a refund shrinks it and a cancellation voids it; credits already given stay, since they may be spent. Shopify test orders count only on dev and staging.
+- **Privacy.** A held grant keeps only a hash of the buyer's email keyed with `ARTIST_HASH_SECRET` (under its own prefix), dropped once the credits are given. The routine address cleanup 30 days after shipping leaves a held grant waiting; a Shopify erase request for the order, or for the whole shop, removes the hash and voids it.
+- **Code.** `convex/purchaseCredits.ts` (one `purchaseCredits` row per order; ledger grants with reason `purchase` and the order), called from `orders.applyHydratedOrder`, the sign-up trigger in `convex/auth.ts`, and `convex/privacy.ts`; the checkout email is `purchaseCredits.checkoutEmail`, passed in `src/server/cart.ts`. The count is `shared/config/purchaseCredits.ts`. Tests: `tests/convex-local/purchaseCredits.test.ts`, `tests/unit/cart.test.ts`.
+
 ## 2026-12-09: Creators get half; brands are funded half by creators, half by CultRemix
 
 **Status: agreed, not built.** Ships as economics v7 (registered on Monad after v5 and v6). Supersedes the 15% creator pool and the brand-controlled creator portion (2026-10-15, below) for sales under v7; earlier sales keep the rules they were recorded under.

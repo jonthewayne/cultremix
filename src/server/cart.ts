@@ -27,6 +27,9 @@ export type CartContext = {
   // A kept design's offer, asked for as the signed-in member (convex shopify.keptOffer), so only
   // its creator gets one.
   lookupKeptOffer?: (workId: string) => Promise<Offer>;
+  // The signed-in member's proven email (convex purchaseCredits.checkoutEmail), given to Shopify as
+  // the checkout email so the credits that come with the order reach their account.
+  lookupBuyerEmail?: () => Promise<string | null>;
 };
 
 export type CartResult = { cart: CartView | null; setCookies: Array<string> };
@@ -171,7 +174,16 @@ export async function addToCart(ctx: CartContext, input: AddInput): Promise<Cart
       }
     }
     const ref = validRef(readCookie(ctx.cookieHeader, REF_COOKIE));
-    const cart = await storefront.createCart([line], ref ? [{ key: "_ref", value: ref }] : []);
+    const email = (await ctx.lookupBuyerEmail?.()) ?? null;
+    const attributes = ref ? [{ key: "_ref", value: ref }] : [];
+    let cart;
+    try {
+      cart = await storefront.createCart([line], attributes, email);
+    } catch (error) {
+      // The email only fills in checkout; if Shopify refuses it, start the cart without it.
+      if (!email || !(error instanceof StorefrontError)) throw error;
+      cart = await storefront.createCart([line], attributes);
+    }
     return { cart, setCookies: [cartCookie(cart.id, ctx.secure)] };
   } catch (error) {
     return asCartError(error);

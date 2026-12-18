@@ -10,6 +10,7 @@ import { mutation, query } from "./_generated/server";
 import authConfig from "./auth.config";
 import { sendAuthEmail, sendInviteEmailWithMagicLink } from "./email";
 import { isPhoneTempEmail, phoneTempEmail } from "./lib/phone";
+import { claimPurchaseCredits } from "./purchaseCredits";
 import {
   PASSWORD_DISABLED_PATHS,
   emailAndPasswordOptions,
@@ -45,6 +46,9 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
           platformRole: "user",
           walletStatus: "pending",
         });
+        // Credits held for orders paid with this email (convex/purchaseCredits.ts). Members are
+        // created only once an email code or magic link proves the address.
+        await claimPurchaseCredits(ctx, userId, normalizeAppEmail(doc.email), Date.now());
         await ctx.scheduler.runAfter(0, internal.wallets.provisionWallet, { userId });
       },
       onUpdate: async (ctx, newDoc, oldDoc) => {

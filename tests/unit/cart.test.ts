@@ -179,6 +179,26 @@ describe("cart server functions", () => {
     expect(result.setCookies).toEqual([cartCookie(CART_ID, true)]);
   });
 
+  it("gives Shopify a signed-in member's email for checkout, so the order's credits reach them", async () => {
+    const { fetchFake, calls } = shopify(() => ({ cartCreate: { cart: rawCart(), userErrors: [] } }));
+    const ctx = { ...context(fetchFake, null), lookupBuyerEmail: () => Promise.resolve("ana@example.com") };
+    await addToCart(ctx, { cr: "101-001", product: "printful-586", color: "WHITE", size: "L", quantity: 1 });
+    expect(calls[0].variables.input).toMatchObject({ buyerIdentity: { countryCode: "US", email: "ana@example.com" } });
+  });
+
+  it("starts the cart without the email when Shopify refuses it", async () => {
+    let calls = 0;
+    const { fetchFake } = shopify(() =>
+      calls++ === 0
+        ? { cartCreate: { cart: null, userErrors: [{ message: "Email is invalid", code: "INVALID", field: ["input", "buyerIdentity", "email"] }] } }
+        : { cartCreate: { cart: rawCart(), userErrors: [] } },
+    );
+    const ctx = { ...context(fetchFake, null), lookupBuyerEmail: () => Promise.resolve("bad@example") };
+    const result = await addToCart(ctx, { cr: "101-001", product: "printful-586", color: "WHITE", size: "L", quantity: 1 });
+    expect(calls).toBe(2);
+    expect(result.cart).not.toBeNull();
+  });
+
   it("adds to the existing cart named by the cookie", async () => {
     const { fetchFake, calls } = shopify(() => ({
       cartLinesAdd: { cart: rawCart([{ quantity: 1, cr: "101-001" }, { quantity: 2, cr: "101-001" }]), userErrors: [] },

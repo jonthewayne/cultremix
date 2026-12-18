@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { getViewerUser, isOwner } from "./identity";
+import { forgetPurchaseCredits } from "./purchaseCredits";
 import type { SHOPIFY_PRIVACY_TOPICS } from "../shared/config/shopify";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -42,10 +43,14 @@ async function deletePayloads(ctx: MutationCtx, shopifyOrderId: string) {
   }
 }
 
-// Removes an order's personal data: its recipient and its raw webhook bodies.
-export async function scrubOrder(ctx: MutationCtx, order: Doc<"orders">, now: number) {
+// Removes an order's personal data: its recipient and its raw webhook bodies. A privacy request
+// (requested) also forgets the email hash its purchase credits wait under; the routine cleanup
+// 30 days after shipping keeps it, so a buyer can still sign up for them later.
+export async function scrubOrder(ctx: MutationCtx, order: Doc<"orders">, now: number, requested = true) {
+  const asked = requested || order.redactRequestedAt !== undefined;
   await ctx.db.patch("orders", order._id, { recipient: undefined, redactedAt: now, redactRequestedAt: undefined, updatedAt: now });
   await deletePayloads(ctx, order.shopifyOrderId);
+  if (asked) await forgetPurchaseCredits(ctx, order._id, now);
 }
 
 const idList = v.array(v.string());
@@ -115,7 +120,11 @@ export const redactShop = internalMutation({
   handler: async (ctx, args) => {
     const now = Date.now();
     const page = await ctx.db.query("orders").paginate({ cursor: args.cursor, numItems: 100 });
-    for (const order of page.page) if (order.recipient || order.redactedAt === undefined) await scrubOrder(ctx, order, now);
+    for (const order of page.page) {
+      if (order.recipient || order.redactedAt === undefined) await scrubOrder(ctx, order, now);
+      // An order the routine cleanup already scrubbed can still hold purchase credits for its buyer.
+      else await forgetPurchaseCredits(ctx, order._id, now);
+    }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.privacy.redactShop, { cursor: page.continueCursor });
       return null;
@@ -151,7 +160,7 @@ export const sweep = internalMutation({
         .take(100);
       for (const order of old) {
         if (!order.recipient) continue;
-        await scrubOrder(ctx, order, now);
+        await scrubOrder(ctx, order, now, false);
         cleared++;
       }
     }
