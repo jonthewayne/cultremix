@@ -1,0 +1,39 @@
+{
+  "title": "Buy box: buy this version or remix it first",
+  "kind": "design",
+  "source": "CultRemix Designer",
+  "created": "2026-12-17T19:49:34-08:00",
+  "status": "new",
+  "items": [
+    {
+      "file": "01-0-board.png",
+      "caption": "All five frames side by side",
+      "bytes": 247225
+    },
+    {
+      "file": "02-1-buy-this-version-desktop.png",
+      "caption": "Desktop, Buy this version picked: credits strip invites remixing",
+      "bytes": 272693
+    },
+    {
+      "file": "03-2-remix-it-first-desktop.png",
+      "caption": "Desktop, Remix it first picked: button becomes Buy and remix, order waits up to 60 days",
+      "bytes": 276498
+    },
+    {
+      "file": "04-3-remix-it-first-mobile.png",
+      "caption": "Mobile 390, Remix it first",
+      "bytes": 245568
+    },
+    {
+      "file": "05-4-cart-held-for-remix.png",
+      "caption": "Cart line held for a remix, with a way back to buying as is",
+      "bytes": 303854
+    },
+    {
+      "file": "06-5-after-checkout.png",
+      "caption": "After checkout: credits are in, open the studio, fallback date",
+      "bytes": 402084
+    }
+  ]
+}
