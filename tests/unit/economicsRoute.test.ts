@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ECONOMIC_CONFIG_V1, ECONOMIC_CONFIG_V2, ECONOMIC_CONFIG_V3, ECONOMIC_CONFIG_V4, ECONOMIC_CONFIG_V5, ECONOMIC_CONFIG_V6, canonicalConfigJson } from "../../convex/lib/economics";
+import { ECONOMIC_CONFIG_V1, ECONOMIC_CONFIG_V2, ECONOMIC_CONFIG_V3, ECONOMIC_CONFIG_V4, ECONOMIC_CONFIG_V5, ECONOMIC_CONFIG_V6, ECONOMIC_CONFIG_V7, canonicalConfigJson } from "../../convex/lib/economics";
 import { currentEconomicConfig, economicsConfigFile, economicsConfigPath, sha256Hex } from "../../convex/lib/economicsConfigs";
 import { economicsConfigResponse } from "../../src/lib/economicsRoute";
 
@@ -63,7 +63,7 @@ describe("/economics/v1.json", () => {
     expect(canonicalConfigJson(ECONOMIC_CONFIG_V4)).not.toContain("artistShareBps");
   });
 
-  it.each(["v7.json", "v1", "v1.json.bak", "../v1.json", "V1.json", "v01x.json", "v01.json", "constructor.json", "vtoString.json"])(
+  it.each(["v8.json", "v1", "v1.json.bak", "../v1.json", "V1.json", "v01x.json", "v01.json", "constructor.json", "vtoString.json"])(
     "returns 404 for %s",
     (file) => {
       expect(economicsConfigResponse(file).status).toBe(404);
@@ -82,5 +82,15 @@ describe("/economics/v6.json", () => {
     expect(v6).toBe(canonicalConfigJson(ECONOMIC_CONFIG_V6));
     expect(JSON.parse(v6)).toMatchObject({ version: 6, costsFirst: true, operatingAllowanceCents: 100, artistShareBps: 2000, creatorPoolBps: 1500 });
     expect(canonicalConfigJson(ECONOMIC_CONFIG_V5)).not.toContain("costsFirst");
+  });
+});
+
+describe("/economics/v7.json", () => {
+  it("serves creators-get-half without v4's brand fields, and leaves v6's bytes as they were", async () => {
+    const v7 = await economicsConfigResponse("v7.json").text();
+    expect(v7).toBe(canonicalConfigJson(ECONOMIC_CONFIG_V7));
+    expect(JSON.parse(v7)).toMatchObject({ version: 7, creatorPoolBps: 5000, brandDefaultBps: 2500, creatorPoolFloorBps: 2500 });
+    expect(canonicalConfigJson(ECONOMIC_CONFIG_V6)).not.toContain("creatorPoolFloorBps");
+    expect(currentEconomicConfig({ ECONOMICS_VERSION: "7" })).toBe(ECONOMIC_CONFIG_V7);
   });
 });

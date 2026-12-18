@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import { configHashFor } from "./lib/chain/ids";
 import { CHAIN_WRITES_FLAG, chainWritesEnabled, enqueueConfig, enqueueRegisterWork, resetWrite, writeBySubject } from "./lib/chain/queue";
 import { canonicalConfigJson } from "./lib/economics";
-import { currentEconomicConfig, ECONOMIC_CONFIGS } from "./lib/economicsConfigs";
+import { ECONOMIC_CONFIGS, FINAL_ECONOMICS_VERSION, currentEconomicConfig } from "./lib/economicsConfigs";
 import { requirePlatformCapability, requireSuperAdmin } from "./lib/permissions";
 import { formatCr } from "./lib/r2";
 import { chainWriteKindValidator, chainWriteStatusValidator } from "./schema/chain";
@@ -247,6 +247,9 @@ export const registerEconomicConfig = mutation({
   returns: v.object({ version: v.number(), configHash: v.string() }),
   handler: async (ctx) => {
     await requirePlatformCapability(ctx, "chain:manage");
+    if (currentEconomicConfig().version > FINAL_ECONOMICS_VERSION) {
+      throw new ConvexError({ code: "NOT_FINAL", message: `Economics v${currentEconomicConfig().version} isn't final yet, so it can't be registered on Monad.` });
+    }
     for (let version = 1; version < currentEconomicConfig().version; version++) {
       const earlier = economicConfig(version);
       await enqueueConfig(ctx, earlier.version, earlier.hash);

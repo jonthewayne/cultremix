@@ -216,6 +216,15 @@ describe("/admin/chain", () => {
     });
   });
 
+  it("refuses to register economics v7 on Monad while its published bytes aren't final", async () => {
+    const { t } = setup();
+    vi.stubEnv("ECONOMICS_VERSION", "7");
+    await setChainWrites(t, true);
+    const owner = await insertOwner(t);
+    await expect(owner.mutation(api.chainAdmin.registerEconomicConfig, {})).rejects.toThrow("isn't final yet");
+    expect(await t.run((ctx) => ctx.db.query("chainWrites").collect())).toHaveLength(0);
+  });
+
   it("registers economic configs v1 to v5 in order, each as the SHA-256 of its canonical JSON", async () => {
     const { t, chain } = setup();
     await setChainWrites(t, true);

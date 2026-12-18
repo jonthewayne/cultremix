@@ -46,6 +46,16 @@
 // buyer paid, and operatingAllowanceCents per unit. Every percentage above (creators, brand,
 // affiliate, artists) is then of that remainder, not of the price; CultRemix keeps the rest. The
 // amounts each line used are saved on it. v5 never reached production; production goes from v4 to v6.
+//
+// Version 7 (December 2026) gives creators half (docs/decisions.md, "Creators get half; brands are
+// funded half by creators, half by CultRemix"). The creator pool is creatorPoolBps (50%) of what's
+// left after costs. A brand's share (brandDefaultBps, 25%, unless CultRemix set another for it, in
+// whole percents up to brandMaxBps) comes brandFromCreatorsBps (half) out of the creators' pool and
+// the rest out of CultRemix's, but the creators' pool never drops below creatorPoolFloorBps (25%).
+// The brand no longer splits a family total with the creators; v4's brand fields are gone. The
+// affiliate's 5% still comes from CultRemix. Artist shares are worked out after the creators' pool
+// is sized, in whole basis points of what's left (artistSharesOfRemainder): at a 37.5% pool v5's
+// hundredths of the pool would land between basis points.
 
 export type EconomicRole = "creator" | "family_root" | "upstream" | "affiliate" | "brand" | "artist";
 
@@ -73,6 +83,15 @@ export type EconomicConfig = {
   // include this operating allowance per unit.
   costsFirst?: boolean;
   operatingAllowanceCents?: number;
+  // From v7: the part of a brand's share that comes out of the creators' pool, in basis points of
+  // the brand's share; CultRemix funds the rest.
+  brandFromCreatorsBps?: number;
+  // From v7: the least the creators' pool can be, however big a brand's share.
+  creatorPoolFloorBps?: number;
+  // From v7: the most a brand's share can be.
+  brandMaxBps?: number;
+  // From v7: artist shares are whole basis points of what's left, taken after the pool is sized.
+  artistSharesOfRemainder?: boolean;
   // Days after a unit ships before its earnings become Available (when no refund holds it).
   maturityDays: number;
   // Shares of the pool, in basis points of 10000, by work kind.
@@ -130,6 +149,23 @@ export const ECONOMIC_CONFIG_V6: EconomicConfig = {
   operatingAllowanceCents: 100,
 };
 
+// Listed in full rather than spread from v6, so v4's brand fields don't carry over.
+export const ECONOMIC_CONFIG_V7: EconomicConfig = {
+  version: 7,
+  creatorPoolBps: 5000,
+  affiliateBps: 500,
+  brandDefaultBps: 2500,
+  brandFromCreatorsBps: 5000,
+  creatorPoolFloorBps: 2500,
+  brandMaxBps: 7000,
+  artistShareBps: 2000,
+  artistSharesOfRemainder: true,
+  costsFirst: true,
+  operatingAllowanceCents: 100,
+  maturityDays: 30,
+  shares: ECONOMIC_CONFIG_V1.shares,
+};
+
 // The outside artists credited by each paid role's work, by recipient id (an artist's payee):
 // creator for the work itself, family_root for its family's first work, upstream for the work a
 // fork came from. Each list holds at most three.
@@ -148,14 +184,11 @@ export type EconomicLineage =
 
 export type RecipientShare = { who: string; roles: Array<EconomicRole>; bps: number };
 
-// Each recipient's share of the pool in basis points (summing to 10000), largest first. A person
-// in two roles appears once with both roles.
-export function recipientShares(
-  lineage: EconomicLineage,
-  config: EconomicConfig = ECONOMIC_CONFIG_V1,
-  credits: ArtistCredits = {},
-): Array<RecipientShare> {
-  const parts: Array<{ who: string; role: EconomicRole; bps: number }> = [];
+type Part = { who: string; role: EconomicRole; bps: number };
+
+// The pool's parts by the lineage table, one per role, in basis points of the pool (summing to 10000).
+function lineageParts(lineage: EconomicLineage, config: EconomicConfig): Array<Part> {
+  const parts: Array<Part> = [];
   if (lineage.kind === "original") {
     parts.push({ who: lineage.creator, role: "creator", bps: config.shares.original.creator });
   } else if (lineage.kind === "fork") {
@@ -170,17 +203,24 @@ export function recipientShares(
     parts.push({ who: lineage.root.creator, role: "family_root", bps: shares.familyRoot });
     parts.push({ who: lineage.creator, role: "creator", bps: shares.creator });
   }
-  // From v5: each crediting creator's part gives artistShareBps to the artists it credits.
-  if (config.artistShareBps) {
-    for (const part of [...parts]) {
-      const artists = [...new Set(credits[part.role as keyof ArtistCredits] ?? [])].slice(0, MAX_ARTIST_CREDITS);
-      if (artists.length === 0) continue;
-      const each = Math.floor((part.bps * config.artistShareBps) / 10000 / artists.length / 100) * 100;
-      if (each <= 0) continue;
-      part.bps -= each * artists.length;
-      for (const who of artists) parts.push({ who, role: "artist", bps: each });
-    }
+  return parts;
+}
+
+// Each crediting role's part gives artistShareBps of itself to the artists its work credits, split
+// evenly in whole steps of `step` basis points; any rounding stays with the part.
+function carveArtists(parts: Array<Part>, config: EconomicConfig, credits: ArtistCredits, step: number) {
+  if (!config.artistShareBps) return;
+  for (const part of [...parts]) {
+    const artists = [...new Set(credits[part.role as keyof ArtistCredits] ?? [])].slice(0, MAX_ARTIST_CREDITS);
+    if (artists.length === 0) continue;
+    const each = Math.floor((part.bps * config.artistShareBps) / 10000 / artists.length / step) * step;
+    if (each <= 0) continue;
+    part.bps -= each * artists.length;
+    for (const who of artists) parts.push({ who, role: "artist", bps: each });
   }
+}
+
+function mergeParts(parts: Array<Part>): Array<RecipientShare> {
   const merged = new Map<string, RecipientShare>();
   for (const part of parts) {
     const existing = merged.get(part.who);
@@ -191,9 +231,23 @@ export function recipientShares(
       merged.set(part.who, { who: part.who, roles: [part.role], bps: part.bps });
     }
   }
-  const total = [...merged.values()].reduce((sum, r) => sum + r.bps, 0);
+  return [...merged.values()];
+}
+
+// Each recipient's share of the pool in basis points (summing to 10000), largest first. A person
+// in two roles appears once with both roles.
+export function recipientShares(
+  lineage: EconomicLineage,
+  config: EconomicConfig = ECONOMIC_CONFIG_V1,
+  credits: ArtistCredits = {},
+): Array<RecipientShare> {
+  const parts = lineageParts(lineage, config);
+  // From v5: each crediting creator's part gives artistShareBps to the artists it credits.
+  carveArtists(parts, config, credits, 100);
+  const merged = mergeParts(parts);
+  const total = merged.reduce((sum, r) => sum + r.bps, 0);
   if (total !== 10000) throw new Error("Economic shares must sum to 10000 basis points.");
-  return [...merged.values()].sort((a, b) => b.bps - a.bps);
+  return merged.sort((a, b) => b.bps - a.bps);
 }
 
 // The most outside artists one work can credit.
@@ -251,6 +305,22 @@ export function creatorPoolFor(config: EconomicConfig, brandCreatorBps?: number 
   return whole && brandCreatorBps >= floor && brandCreatorBps <= ceiling ? brandCreatorBps : config.creatorPoolBps;
 }
 
+// From v7: a brand's share, its rate in whole percents, capped at brandMaxBps. A rate that isn't a
+// positive whole percent is no share, so a bad value can never stop an order from being recorded.
+export function brandRateV7(config: EconomicConfig, brandBps: number): number {
+  if (!Number.isInteger(brandBps) || brandBps <= 0 || brandBps % 100 !== 0) return 0;
+  return Math.min(brandBps, config.brandMaxBps ?? brandBps);
+}
+
+// The creators' pool of what's left for a line, given the family's brand deal (if any): v7's half
+// less half the brand's share, never under the floor; before v7, creatorPoolFor.
+export function creatorPoolWith(config: EconomicConfig, brand?: { bps: number; creatorBps?: number | null } | null): number {
+  if (config.creatorPoolFloorBps === undefined) return creatorPoolFor(config, brand ? brand.creatorBps : null);
+  const brandBps = brand ? brandRateV7(config, brand.bps) : 0;
+  const fromCreators = (brandBps * (config.brandFromCreatorsBps ?? 0)) / 10000;
+  return Math.max(config.creatorPoolFloorBps, config.creatorPoolBps - fromCreators);
+}
+
 // The brand's share of a line's base: its rate, and from v4 no more than what brandFamilyMaxBps leaves
 // after the family's creators, so a brand family never gets more than the published most.
 export function brandShareFor(config: EconomicConfig, brandBps: number, creatorPoolBps: number): number {
@@ -276,6 +346,7 @@ export function saleRecipients(
   config: EconomicConfig,
   extras: SaleExtras = {},
 ): { recipients: Array<RecipientShare>; poolBps: number } {
+  if (config.creatorPoolFloorBps !== undefined) return saleRecipientsV7(lineage, config, extras);
   const creators = recipientShares(lineage, config, extras.artists);
   if (config.affiliateBps === undefined && config.brandDefaultBps === undefined) {
     return { recipients: creators, poolBps: config.creatorPoolBps };
@@ -300,6 +371,28 @@ export function saleRecipients(
     for (const role of part.roles) if (!existing.roles.includes(role)) existing.roles.push(role);
   }
   const recipients = [...merged.values()];
+  return { recipients, poolBps: recipients.reduce((sum, recipient) => sum + recipient.bps, 0) };
+}
+
+// v7: every part is in basis points of what's left. The lineage parts are sized to the creators'
+// pool (creatorPoolWith), artists are carved from their crediting part in whole basis points, then
+// the affiliate's and the brand's shares are added. One person in several roles gets the sum.
+function saleRecipientsV7(
+  lineage: EconomicLineage,
+  config: EconomicConfig,
+  extras: SaleExtras,
+): { recipients: Array<RecipientShare>; poolBps: number } {
+  const creatorPoolBps = creatorPoolWith(config, extras.brand);
+  const parts = lineageParts(lineage, config).map((part) => {
+    const bps = (part.bps * creatorPoolBps) / 10000;
+    if (!Number.isInteger(bps)) throw new Error("Creator shares must come to whole basis points of what's left.");
+    return { ...part, bps };
+  });
+  carveArtists(parts, config, extras.artists ?? {}, config.artistSharesOfRemainder ? 1 : 100);
+  if (extras.affiliate && config.affiliateBps) parts.push({ who: extras.affiliate, role: "affiliate", bps: config.affiliateBps });
+  const brandBps = extras.brand ? brandRateV7(config, extras.brand.bps) : 0;
+  if (extras.brand && brandBps > 0) parts.push({ who: extras.brand.who, role: "brand", bps: brandBps });
+  const recipients = mergeParts(parts);
   return { recipients, poolBps: recipients.reduce((sum, recipient) => sum + recipient.bps, 0) };
 }
 
