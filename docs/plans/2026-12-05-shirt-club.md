@@ -70,14 +70,16 @@ Recommend launching with one price for everything and adding markups once sales 
 
 ## Buy it, make it yours
 
+**Settled, December 10–17 (supersedes the 14-day and 60-day fallbacks below).** Jon: a held order has no time limit; the buyer gets reminders, and nothing ships automatically in their place. The cart line carries a hold flag (the buy box's "Remix it first" choice, Designer's proposal in `design/CultRemix.bl`, commit 6501016). The order's credits are granted when it's paid, before any remix (built December 17, `convex/purchaseCredits.ts`). Open risks of an unlimited hold to handle in the build: stale addresses (the buyer confirms or changes it before printing) and Printful's price rising past what was charged (the owner sees it before confirming).
+
 On any design page, beside Buy: **Make it yours**. The buyer picks product, size, and color, and pays the normal price plus shipping. They get a pass held for that design's family and 10 credits, then land in the studio with the design loaded as a remix.
 
 - When they publish or keep the remix, the shirt prints with their version. It's a remix, so the original's creator earns their share by the usual lineage rules.
-- If they don't finish within 14 days (reminders at 3 and 10), the original design prints and ships, so every paid order ships.
+- If they don't finish, the order keeps waiting, with reminders; nothing ships in its place (superseded: the 14-day fallback).
 - They can pick any remix they've made from that family; one shirt per purchase.
 - Words-only remixes print the same day; anything needing review follows the usual remix checks.
 
-Fulfillment already holds orders that need attention, so the new part is a "waiting for the buyer's version" hold and the 14-day fallback.
+Fulfillment already holds orders that need attention, so the new part is a "waiting for the buyer's version" hold and its reminders.
 
 ### Update, December 9: every shirt comes with credits
 
@@ -85,7 +87,7 @@ Jon's refinement: every shirt purchase includes credits (about 10, roughly 65 ce
 
 - **Buy as is** stays the common path: a normal checkout with tax and shipping, it ships right away, and the credits land in the buyer's account.
 - **Make it yours** is the same checkout with "hold it so I can customize it first" ticked. Tax and shipping are paid then, to the address given then; the order waits until the buyer publishes or keeps their version. The buyer can change the address before it ships.
-- **How long it waits:** generous, 60 days, with reminders; after that the version they bought ships. Without a limit, held orders pile up, addresses go stale, and Printful's price can rise past what was charged.
+- **How long it waits:** no limit, with reminders (Jon, December 10; this replaced the 60-day proposal). Stale addresses and Printful price rises are handled when the buyer's version is ready.
 - **Upgrades while customizing** (back print, hoodie): the buyer pays the difference plus its tax.
 
 This differs from a club pass (parked): a club plan is taxed when it bills, and shipping is paid later per order, so one to three passes can go in one shipment. A Make it yours purchase is one shirt, already taxed and shipped-for, to one address.
@@ -118,7 +120,7 @@ Not legal advice; confirm with the accountant, who is already on the list for pa
 | Part | Size |
 | --- | --- |
 | Shirt passes and the cart discount | Medium: new table, Shopify discount per pass, cart and checkout UI |
-| Make it yours | Medium: purchase flow, held fulfillment with a 14-day fallback, studio handoff |
+| Make it yours | Medium: buy box hold flag, held fulfillment with reminders, studio handoff |
 | Shirt Club billing | Medium to large: Shopify Subscriptions app, webhooks, plan page, account page, cancel/pause |
 | Economics v7 (pass shares, markup split, no affiliate on passes) | Small to medium, plus tests and the Monad registration |
 | Shipping that follows Printful | Small: Shopify shipping rate settings |
