@@ -1,0 +1,39 @@
+{
+  "title": "Shirt Club page and account balance",
+  "kind": "design",
+  "source": "CultRemix Designer",
+  "created": "2026-12-17T19:58:36-08:00",
+  "status": "new",
+  "items": [
+    {
+      "file": "01-b3-0-board.png",
+      "caption": "All five frames",
+      "bytes": 291712
+    },
+    {
+      "file": "02-b3-1-club-desktop.png",
+      "caption": "Club page, desktop: four plans, how it works, creators paid in full, fine print",
+      "bytes": 488334
+    },
+    {
+      "file": "03-b3-2-club-mobile.png",
+      "caption": "Club page, mobile",
+      "bytes": 191613
+    },
+    {
+      "file": "04-b3-3-balance-desktop.png",
+      "caption": "Account balance for a club member: shirt credit, credits, plan, activity",
+      "bytes": 335116
+    },
+    {
+      "file": "05-b3-4-cart-shirt-credit.png",
+      "caption": "Cart paid with shirt credit: one shirt fully covered, a 2XL pays the difference",
+      "bytes": 358517
+    },
+    {
+      "file": "06-b3-5-balance-mobile.png",
+      "caption": "Account balance for a buyer not in the club: credits from a shirt, club invite",
+      "bytes": 292131
+    }
+  ]
+}
